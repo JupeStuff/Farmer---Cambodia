@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: kampong-harvest-jupe-studio
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: WORLD_SAVE_PATH
+        value: /tmp/world-save.json
