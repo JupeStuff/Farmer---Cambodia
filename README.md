@@ -5,7 +5,19 @@ A 3D Cambodian countryside farming simulator upgraded with **realistic Blender 5
 
 ---
 
-## 🎮 How to Play
+## 🚀 Native Godot 4 Engine Edition (`godot/`)
+
+A full native **Godot 4 (Forward+)** project is included in **`godot/`** for realistic **ACES Filmic tonemapping, Procedural Sky, Volumetric Fog, SDFGI/SSAO lighting, 4096 soft shadows, MultiMesh swaying grass, rippling Mekong River shader, and multi-layer meadow/mud/road terrain**!
+
+- **Open in Godot 4 Editor**: Double-click **`Open-Godot-Project.bat`** (or open `godot/project.godot` in Godot 4).
+- **Press F5** inside Godot to launch the **JUPE STUDIO** splash → live 3D Cambodian farm!
+- **All 29 Blender `.glb` models** (`farmer_human.glb` with 14 animations, Khmer stilt houses, temple gate, wooden bridge, market, sugar palms, banana trees, lotus, rice, cow, sheep, chicken, tools) are already inside `godot/models/`.
+- **Native Multiplayer**: `godot/scripts/mp_client.gd` connects directly to the exact same 24/7 `server/server.js` WebSocket server!
+- **Export PC `.exe`, Android `.apk`, or iOS `.ipa`** straight from Godot via **Project → Export**.
+
+---
+
+## 🎮 How to Play (Web / Desktop Wrapper)
 
 - **Option 1 — Windows App (`.exe`)**: Double-click **`KampongHarvest.exe`**! It launches the game cleanly in its own desktop window with hardware-accelerated 3D WebGL.
 - **Option 2 — Local Server + Browser**: Double-click **`Start-Game.bat`** (runs `node server/server.js` and opens `http://localhost:3000`).
