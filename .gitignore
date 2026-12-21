@@ -9,6 +9,7 @@ android/local.properties
 ios/App/build/
 ios/App/Pods/
 server/world-save.json
+godot/.godot/
 *.zip
 .DS_Store
 Thumbs.db

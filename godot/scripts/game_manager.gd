@@ -4,6 +4,8 @@ signal state_changed
 signal weather_changed(weather_id: String)
 signal day_changed(day: int, season: String)
 signal toast_requested(msg: String)
+signal npc_dialog_requested(name: String, role: String, km: String, rom: String, en: String)
+signal mp_dialog_requested
 
 var money: int = 420
 var stamina: float = 100.0
@@ -13,13 +15,12 @@ var season_index: int = 0
 var seasons := ["Dry Season", "Monsoon", "Harvest", "Cool Season"]
 
 # Realistic slow pacing (~20 real min per day at 1x)
-var time_min: float = 8.0 * 60.0
+var time_min: float = 16.0 * 60.0 + 30.0 # Start in gorgeous golden afternoon light!
 var speed_mult: float = 1.0
 var seconds_per_game_min: float = 1.25
 
 var weather: String = "sunny" # sunny | cloudy | misty | rainy
-var weather_blend: float = 0.0
-var weather_timer: float = 180.0
+var weather_timer: float = 190.0
 
 var selected_tool: String = "hand"
 var tools := ["hand", "hoe", "water", "scythe", "seed", "rod"]
@@ -40,12 +41,11 @@ func _process(delta: float) -> void:
 			advance_day()
 		state_changed.emit()
 
-	# Slow, realistic weather shifts (~3-5 real min per weather phase)
 	weather_timer -= delta
 	if weather_timer <= 0.0:
 		weather_timer = randf_range(160.0, 280.0)
 		var roll := randf()
-		if season_index == 1: # Monsoon
+		if season_index == 1:
 			weather = "rainy" if roll < 0.45 else ("cloudy" if roll < 0.8 else "sunny")
 		else:
 			weather = "sunny" if roll < 0.55 else ("cloudy" if roll < 0.8 else "misty")
@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 
 func advance_day() -> void:
 	day += 1
-	time_min = 6.5 * 60.0
+	time_min = 7.0 * 60.0
 	stamina = max_stamina
 	if day > 7:
 		day = 1
@@ -69,7 +69,7 @@ func format_clock() -> String:
 
 func spend_stamina(amt: float) -> bool:
 	if stamina < amt:
-		toast_requested.emit("Resting needed — press F or eat harvest!")
+		toast_requested.emit("Low stamina — press F to rest until morning!")
 		return false
 	stamina = maxf(0.0, stamina - amt)
 	state_changed.emit()
@@ -78,3 +78,26 @@ func spend_stamina(amt: float) -> bool:
 func add_money(amt: int) -> void:
 	money += amt
 	state_changed.emit()
+
+func sell_all_produce() -> int:
+	var total := int(inventory.get("rice", 0)) * 32 + int(inventory.get("lotus", 0)) * 62 + int(inventory.get("egg", 0)) * 36 + int(inventory.get("fish", 0)) * 55
+	if total > 0:
+		inventory["rice"] = 0
+		inventory["lotus"] = 0
+		inventory["egg"] = 0
+		inventory["fish"] = 0
+		add_money(total)
+		toast_requested.emit("Sold harvest at Kampong Market for +%d Riel!" % total)
+	else:
+		toast_requested.emit("Basket is empty — harvest Jasmine Rice or go fishing first!")
+	return total
+
+func buy_seeds(qty: int = 5, cost: int = 60) -> bool:
+	if money < cost:
+		toast_requested.emit("Need %d Riel to buy seeds!" % cost)
+		return false
+	money -= cost
+	seeds += qty
+	toast_requested.emit("Bought %d Jasmine Rice seeds (-%d Riel)" % [qty, cost])
+	state_changed.emit()
+	return true

@@ -4,7 +4,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_schlick_ggx;
 uniform vec3 shallow_color : source_color = vec3(0.32, 0.34, 0.21);
 uniform vec3 deep_color : source_color = vec3(0.11, 0.16, 0.13);
 uniform float wave_speed = 0.55;
-uniform float wave_height = 0.045;
+uniform float wave_height = 0.028;
 uniform float roughness_val : hint_range(0.0, 1.0) = 0.08;
 
 float hash(vec2 p) {

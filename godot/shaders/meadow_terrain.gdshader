@@ -1,10 +1,17 @@
 shader_type spatial;
 render_mode specular_schlick_ggx;
 
-uniform vec3 grass_olive : source_color = vec3(0.27, 0.28, 0.13);
-uniform vec3 grass_dry : source_color = vec3(0.39, 0.33, 0.17);
-uniform vec3 earth_mud : source_color = vec3(0.25, 0.18, 0.11);
-uniform vec3 path_color : source_color = vec3(0.46, 0.36, 0.25);
+uniform sampler2D grass_diff : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D grass_nor : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D grass_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
+
+uniform sampler2D mud_diff : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D mud_nor : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D mud_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
+
+uniform sampler2D soil_diff : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D soil_nor : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D soil_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -21,9 +28,9 @@ float noise(vec2 p) {
 float fbm(vec2 p) {
 	float v = 0.0;
 	float a = 0.5;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 3; i++) {
 		v += a * noise(p);
-		p *= 2.05;
+		p *= 2.03;
 		a *= 0.5;
 	}
 	return v;
@@ -36,28 +43,45 @@ void vertex() {
 }
 
 void fragment() {
-	float macro = fbm(world_pos.xz * 0.09);
-	float micro = fbm(world_pos.xz * 1.4);
-	float grit = noise(world_pos.xz * 8.5);
+	// Anti-tiling dual-scale UV sampling of REAL photographed Poly Haven 1K PBR textures!
+	vec2 uv_a = world_pos.xz * 0.22;
+	vec2 uv_b = world_pos.xz * 0.055 + vec2(13.7, 7.3);
 
-	vec3 col = mix(grass_olive, grass_dry, smoothstep(0.30, 0.72, macro));
-	// Subtle muddy patches near low bank & paths
-	float dirt_mask = smoothstep(0.62, 0.85, fbm(world_pos.xz * 0.16 + 4.2));
-	col = mix(col, earth_mud, dirt_mask * 0.55);
+	float macro = fbm(world_pos.xz * 0.08);
+	float blend_ab = smoothstep(0.30, 0.72, macro);
 
-	// Natural main east-west farm road + north-south village crossing
-	float road_ew = 1.0 - smoothstep(1.3, 2.5, abs(world_pos.z + 2.0));
-	float road_ns = 1.0 - smoothstep(1.2, 2.3, abs(world_pos.x - 1.5));
-	float road = max(road_ew * step(-18.0, world_pos.x) * step(world_pos.x, 22.0),
-	                 road_ns * step(-14.0, world_pos.z) * step(world_pos.z, 12.0));
-	col = mix(col, path_color * (0.85 + grit * 0.25), road * 0.88);
+	vec3 g_col = mix(texture(grass_diff, uv_a).rgb, texture(grass_diff, uv_b).rgb, blend_ab * 0.5);
+	vec3 g_n = mix(texture(grass_nor, uv_a).rgb, texture(grass_nor, uv_b).rgb, blend_ab * 0.5);
+	float g_r = texture(grass_rough, uv_a).r;
 
-	// Fine natural micro-contrast so ground never looks flat/plastic!
-	col *= 0.78 + micro * 0.34 + (grit - 0.5) * 0.12;
+	vec3 s_col = texture(soil_diff, uv_a * 1.1).rgb;
+	vec3 s_n = texture(soil_nor, uv_a * 1.1).rgb;
+	float s_r = texture(soil_rough, uv_a * 1.1).r;
+
+	vec3 m_col = texture(mud_diff, uv_a * 0.95).rgb;
+	vec3 m_n = texture(mud_nor, uv_a * 0.95).rgb;
+	float m_r = texture(mud_rough, uv_a * 0.95).r;
+
+	// Blend natural lush Cambodian meadow grass with rich dark loamy soil patches
+	float soil_patch = smoothstep(0.48, 0.80, fbm(world_pos.xz * 0.11 + 2.4));
+	vec3 col = mix(g_col * vec3(0.68, 0.78, 0.46), s_col * vec3(0.68, 0.58, 0.42), soil_patch * 0.58);
+	vec3 nor = mix(g_n, s_n, soil_patch * 0.58);
+	float rgh = mix(g_r, s_r, soil_patch * 0.58);
+
+	// Compacted earthy mud farm roads & darker wet riverbank shore
+	float road_ew = 1.0 - smoothstep(1.15, 2.35, abs(world_pos.z + 2.0));
+	float road_ns = 1.0 - smoothstep(1.05, 2.15, abs(world_pos.x - 1.5));
+	float shore = smoothstep(10.0, 13.4, world_pos.z);
+	float mud_mask = max(shore * 0.90, max(road_ew * step(-19.0, world_pos.x) * step(world_pos.x, 22.0),
+	                                      road_ns * step(-14.0, world_pos.z) * step(world_pos.z, 13.5)));
+
+	col = mix(col, m_col * vec3(0.66, 0.54, 0.39), mud_mask * 0.88);
+	nor = mix(nor, m_n, mud_mask * 0.88);
+	rgh = mix(rgh, m_r * 0.78, mud_mask * 0.88);
 
 	ALBEDO = col;
-	ROUGHNESS = mix(0.92, 0.78, road * 0.5 + dirt_mask * 0.3);
-	SPECULAR = 0.22;
-	NORMAL_MAP = vec3(0.5 + (micro - 0.5) * 0.25, 0.5 + (grit - 0.5) * 0.22, 1.0);
-	NORMAL_MAP_DEPTH = 0.85;
+	ROUGHNESS = clamp(rgh, 0.40, 0.98);
+	SPECULAR = mix(0.24, 0.52, shore * 0.65);
+	NORMAL_MAP = nor;
+	NORMAL_MAP_DEPTH = 1.35;
 }
