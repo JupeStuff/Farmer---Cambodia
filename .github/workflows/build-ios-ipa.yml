@@ -1,0 +1,46 @@
+name: Build iOS IPA (Kampong Harvest)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'public/**'
+      - 'ios/**'
+      - 'capacitor.config.json'
+      - '.github/workflows/build-ios-ipa.yml'
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Sync web assets into iOS Xcode project
+        run: npx cap sync ios
+
+      - name: Build unsigned iOS IPA (for AltStore / Sideloadly)
+        working-directory: ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p Payload
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -name "App.app" -type d | head -n 1)
+          echo "Found app at: $APP_PATH"
+          cp -r "$APP_PATH" Payload/
+          zip -r KampongHarvest-unsigned.ipa Payload
+
+      - name: Upload KampongHarvest-unsigned.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: KampongHarvest-iOS-IPA
+          path: ios/App/KampongHarvest-unsigned.ipa
+          retention-days: 30

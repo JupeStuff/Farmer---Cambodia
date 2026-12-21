@@ -1,0 +1,16 @@
+{
+  "appId": "com.jupestudio.kampongharvest",
+  "appName": "Kampong Harvest",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#231e16",
+    "allowMixedContent": true
+  },
+  "ios": {
+    "backgroundColor": "#231e16",
+    "contentInset": "never"
+  }
+}

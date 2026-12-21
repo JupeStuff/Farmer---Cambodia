@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2e1f13" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="assets/jupe-icon-512.png" />
+  <link rel="apple-touch-icon" href="assets/jupe-icon-512.png" />
+  <title>Kampong Harvest — JUPE STUDIO · Cambodian Farming</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Floating Top HUD — Warm Teak & Bamboo Farming Vibe -->
+    <header id="topHud" class="hud hidden">
+      <div class="hud-group farm-panel">
+        <div class="hud-pill season-pill" id="seasonBadge">
+          <span id="seasonIcon">🌸</span>
+          <div>
+            <strong id="dateText">Dry Season · Day 1</strong>
+            <small id="weatherText">Sunny · 07:45</small>
+          </div>
+        </div>
+        <div class="speed-controls" title="Time Speed (P to pause)">
+          <button class="speed-btn" data-speed="0">⏸</button>
+          <button class="speed-btn active" data-speed="1">1×</button>
+          <button class="speed-btn" data-speed="2">2×</button>
+          <button class="speed-btn" data-speed="4">4×</button>
+        </div>
+      </div>
+
+      <div class="hud-group farm-panel resources">
+        <div class="res-item gold" title="Riel Gold Coins">
+          <span class="res-icon">🪙</span>
+          <span id="moneyText">420</span>
+        </div>
+        <div class="res-item" title="Farmer Stamina (Rest in Stilt House or eat harvest)">
+          <span class="res-icon">⚡</span>
+          <div class="mini-bar"><div id="staminaFill" class="mini-fill stamina"></div></div>
+          <span id="staminaText" class="res-small">100</span>
+        </div>
+        <div class="res-item" title="Solar / Wind Power Grid (Produced vs Used)">
+          <span class="res-icon">☀️</span>
+          <span id="powerText">10/2</span>
+        </div>
+        <div class="res-item" title="Paddy Soil Health Score (Balance N-P-K & Organic Matter)">
+          <span class="res-icon">🧬</span>
+          <span id="soilScoreText">72%</span>
+        </div>
+        <div class="res-item" title="Farmer Level & XP">
+          <span class="res-icon">✨</span>
+          <span id="xpText">Lv.1 · 25</span>
+        </div>
+        <button class="mp-pill" id="btnMultiplayer" title="Multiplayer Co-op Server (U)">
+          <span class="mp-dot" id="mpDot"></span>
+          <span id="mpCountText">Solo</span>
+        </button>
+      </div>
+
+      <div class="hud-group farm-panel actions">
+        <button class="icon-btn" id="btnMarket" title="Village Market & Contracts (M)">🏪</button>
+        <button class="icon-btn" id="btnBuild" title="Build & Livestock (B)">🏗️</button>
+        <button class="icon-btn" id="btnTech" title="Tech & Upgrades (T)">🔬</button>
+        <button class="icon-btn" id="btnInventory" title="Basket & Loadout (I)">🧺</button>
+        <button class="icon-btn" id="btnAlmanac" title="Crop Almanac (G)">📖</button>
+        <button class="icon-btn" id="btnWave" title="Wave Emote (H)">👋</button>
+        <button class="icon-btn" id="btnMod" title="Mod & Edit Game Data">🛠️</button>
+        <button class="icon-btn" id="btnSleep" title="Rest Until Morning (F)">🌙</button>
+        <button class="icon-btn" id="btnSettings" title="Settings & Save (O)">⚙️</button>
+        <button class="icon-btn" id="btnMute" title="Toggle Audio">🔊</button>
+      </div>
+    </header>
+
+    <!-- Lens Switcher -->
+    <div id="lensBar" class="farm-panel hidden" title="Soil Vision Lenses (Tab to cycle)">
+      <span class="lens-label">SOIL</span>
+      <button class="lens-btn active" data-lens="normal">Live</button>
+      <button class="lens-btn" data-lens="moisture">Moisture</button>
+      <button class="lens-btn" data-lens="npk">N-P-K</button>
+      <button class="lens-btn" data-lens="aura">Aura</button>
+    </div>
+
+    <!-- Active Daily Quests Tracker -->
+    <div id="contractChip" class="farm-panel hidden"></div>
+
+    <!-- Live World Minimap -->
+    <div id="minimapWrap" class="farm-panel hidden" title="Kampong Farm & Village Map">
+      <canvas id="minimapCanvas" width="144" height="108"></canvas>
+      <div class="mm-legend"><span>🏡 Farm</span><span>🛖 Village</span><span>🎣 Mekong</span></div>
+    </div>
+
+    <!-- Multiplayer Chat Drawer -->
+    <div id="mpChatBox" class="farm-panel hidden">
+      <div class="mp-chat-head">
+        <span>🌾 Village Co-op Chat</span>
+        <button id="mpChatClose" class="icon-btn mini-x">✕</button>
+      </div>
+      <div id="mpChatLog"></div>
+      <form id="mpChatForm" autocomplete="off">
+        <input id="mpChatInput" type="text" maxlength="140" placeholder="Say hello to friends..." />
+        <button type="submit">Send</button>
+      </form>
+    </div>
+
+    <!-- Fishing Minigame Bar -->
+    <div id="fishingBox" class="farm-panel hidden">
+      <div id="fishingLabel">🎣 Casting into the Mekong... wait for a splash!</div>
+      <div id="reelWrap" class="hidden">
+        <div id="reelZone"></div>
+        <div id="reelCursor"></div>
+      </div>
+      <small id="fishingHint">Click or press Space to reel!</small>
+    </div>
+
+    <!-- NPC Dialogue Popup -->
+    <div id="npcDialog" class="farm-panel hidden">
+      <div class="npc-top">
+        <div id="npcAvatar" class="item-emoji">🪷</div>
+        <div>
+          <strong id="npcName">Bopha</strong>
+          <small id="npcRole">Florist · ♥♥</small>
+        </div>
+        <button id="npcClose" class="icon-btn mini-x" style="margin-left:auto">✕</button>
+      </div>
+      <p id="npcText"></p>
+      <div id="npcActions"></div>
+    </div>
+
+    <!-- Tile Inspector -->
+    <aside id="inspector" class="farm-panel hidden"></aside>
+
+    <!-- Harvest Combo Streak Badge -->
+    <div id="comboBadge" class="farm-panel hidden">🔥 HARVEST ×2</div>
+
+    <!-- 3D Camera Controls Pill -->
+    <div id="camBar" class="farm-panel hidden">
+      <button class="cam-btn" id="camLeft" title="Orbit Left (Q)">↺</button>
+      <button class="cam-btn" id="camModeBtn" title="Cycle Camera (V)">🎮 3rd-Person</button>
+      <button class="cam-btn" id="camRight" title="Orbit Right (E)">↻</button>
+      <button class="cam-btn" id="camReset" title="Reset Camera">◎</button>
+    </div>
+
+    <!-- Mobile / Tablet Touch Controls -->
+    <div id="touchControls" class="hidden">
+      <div id="touchPad"><div id="touchKnob"></div></div>
+      <div id="touchBtns">
+        <button class="touch-btn" id="tBtnJump" aria-label="Jump">⤒</button>
+        <button class="touch-btn" id="tBtnAct" aria-label="Interact">✋</button>
+      </div>
+    </div>
+
+    <!-- Bottom Hotbar -->
+    <div id="bottomHud" class="hud hidden">
+      <div id="seedStrip" class="farm-panel hidden"></div>
+      <div id="hotbar" class="farm-panel"></div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toasts"></div>
+
+    <!-- Build Placement Banner -->
+    <div id="buildBanner" class="farm-panel hidden">
+      <span id="buildBannerText">Placing...</span>
+      <button id="cancelBuildBtn">Cancel (Esc)</button>
+    </div>
+
+    <!-- Modal Layer -->
+    <div id="modalBackdrop" class="hidden">
+      <div id="modalCard" class="farm-panel modal-wood">
+        <div class="modal-head">
+          <h2 id="modalTitle">Panel</h2>
+          <button id="modalClose" class="icon-btn">✕</button>
+        </div>
+        <div id="modalTabs" class="modal-tabs"></div>
+        <div id="modalBody" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Day Summary Overlay -->
+    <div id="daySummary" class="overlay hidden">
+      <div class="summary-card farm-panel modal-wood">
+        <p class="eyebrow" id="summaryEyebrow">DAY 1 COMPLETE</p>
+        <h2 id="summaryTitle">A Peaceful Night at Kampong Harvest</h2>
+        <div id="summaryGrid" class="summary-grid"></div>
+        <div id="summaryForecast" class="forecast-pill"></div>
+        <button id="summaryNextBtn" class="primary-btn">Greet the Morning Sun →</button>
+      </div>
+    </div>
+
+    <!-- Minimalist Title Screen Showing Live 3D Cambodian Countryside -->
+    <div id="titleScreen" class="overlay hidden">
+      <div class="title-card">
+        <div class="title-badge">JUPE STUDIO</div>
+        <h1>Kampong Harvest</h1>
+        <p class="title-sub">Cambodian Countryside Farming</p>
+        <div class="title-actions">
+          <button id="btnContinue" class="primary-btn hidden">Continue</button>
+          <button id="btnNewGame" class="primary-btn alt">Play</button>
+          <button id="btnTitleJoin" class="primary-btn mp-btn">Multiplayer</button>
+        </div>
+        <div class="title-hints">
+          <span><b>WASD</b> Move</span>
+          <span><b>Click / Tap</b> Farm</span>
+          <span><b>Q/E · Pinch</b> Camera</span>
+          <span><b>H</b> Wave</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Opening Owner Logo Intro — JUPE STUDIO -->
+    <div id="splashIntro" class="splash-overlay">
+      <div class="splash-stage">
+        <img id="splashLogoImg" src="assets/jupe-studio-logo.png" alt="JUPE STUDIO" />
+        <div class="splash-shimmer"></div>
+      </div>
+      <div class="splash-skip">Click or press any key to continue</div>
+    </div>
+  </div>
+
+  <script src="js/three.min.js"></script>
+  <script src="js/GLTFLoader.js"></script>
+  <script src="js/SkeletonUtils.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/khmer-voice.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/multiplayer.js"></script>
+  <script src="js/glb-loader-bridge.js"></script>
+  <script src="js/renderer3d.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/engine.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>

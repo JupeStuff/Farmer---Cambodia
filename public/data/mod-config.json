@@ -1,0 +1,83 @@
+{
+  "gameTitle": "Kampong Harvest",
+  "subtitle": "Cambodian Countryside Farming",
+  "studioName": "JUPE STUDIO",
+  "currencyName": "Riel Coins",
+  "startingMoney": 420,
+  "daySpeedSecondsPerMin": 0.42,
+  "defaultMultiplayerUrl": "",
+  "crops": {
+    "wheat": {
+      "name": "Jasmine Rice",
+      "icon": "🌾",
+      "seedCost": 12,
+      "sellPrice": 32,
+      "growDays": 3,
+      "desc": "Fragrant Cambodian Phka Rumduol jasmine rice — mill into Rice Flour!"
+    },
+    "strawberry": {
+      "name": "Kampot Berry",
+      "icon": "🍓",
+      "seedCost": 22,
+      "sellPrice": 46,
+      "growDays": 3,
+      "desc": "Sweet red harvest berries grown in rich Mekong soil."
+    },
+    "clover": {
+      "name": "Mung Bean",
+      "icon": "🍀",
+      "seedCost": 10,
+      "sellPrice": 20,
+      "growDays": 2,
+      "desc": "Nitrogen-fixing legume that enriches neighboring rice paddies."
+    },
+    "tomato": {
+      "name": "Khmer Tomato",
+      "icon": "🍅",
+      "seedCost": 30,
+      "sellPrice": 60,
+      "growDays": 4,
+      "desc": "Sun-ripened village tomato ideal for simmered sauces."
+    },
+    "sunflower": {
+      "name": "Sacred Lotus",
+      "icon": "🪷",
+      "seedCost": 26,
+      "sellPrice": 62,
+      "growDays": 3,
+      "desc": "Cambodia's beloved bloom — boosts nearby honey & crop quality!"
+    },
+    "lavender": {
+      "name": "Lemongrass",
+      "icon": "🌿",
+      "seedCost": 24,
+      "sellPrice": 52,
+      "growDays": 3,
+      "desc": "Aromatic Khmer herb that naturally repels pests around the plot."
+    },
+    "pumpkin": {
+      "name": "Khmer Squash",
+      "icon": "🎃",
+      "seedCost": 42,
+      "sellPrice": 112,
+      "growDays": 5,
+      "desc": "Golden village pumpkin prized for sweet coconut custard & bisque."
+    },
+    "carrot": {
+      "name": "Cassava Root",
+      "icon": "🥕",
+      "seedCost": 14,
+      "sellPrice": 34,
+      "growDays": 3,
+      "desc": "Hardy tropical root crop that thrives in every season."
+    },
+    "frostberry": {
+      "name": "Kampot Pepper",
+      "icon": "🌶️",
+      "seedCost": 48,
+      "sellPrice": 135,
+      "growDays": 4,
+      "desc": "World-famous aromatic Cambodian spice prized at the village market!"
+    }
+  }
+}

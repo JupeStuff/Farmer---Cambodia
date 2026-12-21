@@ -1,0 +1,14 @@
+node_modules/
+launcher/bin/
+launcher/obj/
+launcher/out/
+launcher/dist/
+android/.gradle/
+android/app/build/
+android/local.properties
+ios/App/build/
+ios/App/Pods/
+server/world-save.json
+*.zip
+.DS_Store
+Thumbs.db
