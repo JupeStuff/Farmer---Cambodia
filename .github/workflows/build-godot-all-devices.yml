@@ -1,0 +1,62 @@
+name: Build Godot 4.8 (Windows, Web, Android)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/build-godot-all-devices.yml'
+
+env:
+  GODOT_VERSION: 4.8-stable
+  GODOT_DIR_NAME: 4.8.stable
+
+jobs:
+  export-godot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.8 CLI & export templates
+        run: |
+          set -e
+          wget -q "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+          wget -q "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" -O templates.zip
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_DIR_NAME}"
+          unzip -q templates.zip -d templates_tmp
+          mv templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_DIR_NAME}/"
+          rm -rf godot.zip templates.zip templates_tmp
+
+      - name: Import Godot project assets
+        run: |
+          mkdir -p builds/windows builds/web
+          godot --headless --path godot --import --quit
+
+      - name: Export Windows PC (.exe)
+        run: |
+          godot --headless --path godot --export-release "Windows Desktop" "../builds/windows/KampongHarvest-Godot.exe"
+          cd builds/windows && zip -r ../../KampongHarvest-Godot-Windows.zip .
+
+      - name: Export Web HTML5 (1-click browser test)
+        run: |
+          godot --headless --path godot --export-release "Web (HTML5 - 1-Click All Devices)" "../builds/web/index.html"
+          cd builds/web && zip -r ../../KampongHarvest-Godot-Web.zip .
+
+      - name: Upload Godot Windows PC EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: KampongHarvest-Godot-Windows
+          path: KampongHarvest-Godot-Windows.zip
+          retention-days: 30
+
+      - name: Upload Godot Web HTML5 Build
+        uses: actions/upload-artifact@v4
+        with:
+          name: KampongHarvest-Godot-Web
+          path: KampongHarvest-Godot-Web.zip
+          retention-days: 30

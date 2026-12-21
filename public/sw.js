@@ -1,10 +1,11 @@
-const CACHE_NAME = 'kampong-harvest-v5';
+const CACHE_NAME = 'kampong-harvest-v6';
 const PRECACHE = [
   './',
   './index.html',
   './css/style.css',
   './manifest.json',
   './assets/jupe-studio-logo.png',
+  './assets/jupe-icon-512.png',
   './data/mod-config.json',
   './js/three.min.js',
   './js/GLTFLoader.js',

@@ -10,6 +10,7 @@ ios/App/build/
 ios/App/Pods/
 server/world-save.json
 godot/.godot/
+builds/
 *.zip
 .DS_Store
 Thumbs.db

@@ -7,13 +7,23 @@ A 3D Cambodian countryside farming simulator upgraded with **realistic Blender 5
 
 ## 🚀 Native Godot 4 Engine Edition (`godot/`)
 
-A full native **Godot 4 (Forward+)** project is included in **`godot/`** for realistic **ACES Filmic tonemapping, Procedural Sky, Volumetric Fog, SDFGI/SSAO lighting, 4096 soft shadows, MultiMesh swaying grass, rippling Mekong River shader, and multi-layer meadow/mud/road terrain**!
+A full native **Godot 4.8 (Forward+)** project is included in **`godot/`** with **Poly Haven 1K CC0 PBR ground textures, golden-hour HDRI sky, volumetric fog, SSAO, 4096 soft shadows, 6,500 lush grass tufts, rippling Mekong River shader, farming/fishing/market loop, and Khmer NPC dialogs**!
 
-- **Open in Godot 4 Editor**: Double-click **`Open-Godot-Project.bat`** (or open `godot/project.godot` in Godot 4).
+- **Open in Godot 4 Editor**: Double-click **`Open-Godot-Project.bat`** (or open `godot/project.godot` in Godot 4.8).
 - **Press F5** inside Godot to launch the **JUPE STUDIO** splash → live 3D Cambodian farm!
 - **All 29 Blender `.glb` models** (`farmer_human.glb` with 14 animations, Khmer stilt houses, temple gate, wooden bridge, market, sugar palms, banana trees, lotus, rice, cow, sheep, chicken, tools) are already inside `godot/models/`.
 - **Native Multiplayer**: `godot/scripts/mp_client.gd` connects directly to the exact same 24/7 `server/server.js` WebSocket server!
-- **Export PC `.exe`, Android `.apk`, or iOS `.ipa`** straight from Godot via **Project → Export**.
+- **1-Click Cloud Exports** (`godot/export_presets.cfg` + `.github/workflows/build-godot-all-devices.yml`): Automatically exports **Windows `.exe`** and **Web HTML5** in GitHub Actions!
+
+---
+
+## 📨 Share in 1 Click via Telegram (All Devices)
+
+1. **Instant Windows PC File**: Send **`KampongHarvest-Telegram-PC-Test.zip`** (on Desktop, ~6.4 MB) straight in Telegram → friend extracts & double-clicks **`KampongHarvest.exe`** (or `PLAY-NOW.bat`).
+2. **True 1-Click Link for ALL Devices (PC, Mac, Android, iPhone)**:
+   - Open **GitHub Desktop** → click **Publish repository** (once).
+   - On GitHub.com → **Settings → Pages → Source: GitHub Actions**.
+   - GitHub automatically publishes **`https://<your-username>.github.io/kampong-harvest/`** (via `.github/workflows/deploy-telegram-web.yml`) with a **JUPE STUDIO** Telegram preview card — anyone taps it once and plays right inside Telegram, Chrome, or Safari!
 
 ---
 
