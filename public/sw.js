@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kampong-harvest-v4';
+const CACHE_NAME = 'kampong-harvest-v5';
 const PRECACHE = [
   './',
   './index.html',

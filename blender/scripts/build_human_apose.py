@@ -413,13 +413,13 @@ def build_animations_for_apose(arm_obj):
         for tr in list(arm_obj.animation_data.nla_tracks):
             arm_obj.animation_data.nla_tracks.remove(tr)
 
-    # Note: In A-pose rest, arms point down-out at ~42 deg, so rz=-36 / +36 brings them naturally to sides!
+    # Measured axis: L rot (-12, 0, +34) & R rot (-12, 0, -34) drops A-pose arms straight down beside hips!
     BASE = {
         "Hips": (0,0,0), "Spine": (0,0,0), "Chest": (0,0,0), "Head": (0,0,0),
         "Thigh_L": (0,0,0), "Shin_L": (0,0,0), "Foot_L": (0,0,0),
         "Thigh_R": (0,0,0), "Shin_R": (0,0,0), "Foot_R": (0,0,0),
-        "UpperArm_L": (0,0,-34), "Forearm_L": (-10,0,0), "Hand_L": (0,0,0),
-        "UpperArm_R": (0,0,34),  "Forearm_R": (-10,0,0), "Hand_R": (0,0,0),
+        "UpperArm_L": (-12,0,34), "Forearm_L": (-10,0,0), "Hand_L": (0,0,0),
+        "UpperArm_R": (-12,0,-34), "Forearm_R": (-10,0,0), "Hand_R": (0,0,0),
     }
     def pose(over):
         d = dict(BASE)
@@ -428,35 +428,35 @@ def build_animations_for_apose(arm_obj):
 
     create_action(arm_obj, "Idle", 60, [
         (1,  pose({}), (0,0,0)),
-        (16, pose({"Chest": (-2,0,0), "Head": (1,0,3), "UpperArm_L": (2,0,-32), "UpperArm_R": (2,0,32)}), (0,0.010,0)),
+        (16, pose({"Chest": (-2,0,0), "Head": (1,0,3), "UpperArm_L": (-10,0,32), "UpperArm_R": (-10,0,-32)}), (0,0.010,0)),
         (31, pose({}), (0,0,0)),
-        (46, pose({"Chest": (-2,0,0), "Head": (1,0,-3), "UpperArm_L": (-2,0,-32), "UpperArm_R": (-2,0,32)}), (0,0.010,0)),
+        (46, pose({"Chest": (-2,0,0), "Head": (1,0,-3), "UpperArm_L": (-14,0,32), "UpperArm_R": (-14,0,-32)}), (0,0.010,0)),
         (60, pose({}), (0,0,0)),
     ])
     create_action(arm_obj, "Walk", 32, [
         (1,  pose({"Hips": (0,0,-4), "Chest": (4,0,5), "Thigh_L": (26,0,0), "Shin_L": (-8,0,0), "Foot_L": (-10,0,0),
                    "Thigh_R": (-22,0,0), "Shin_R": (-26,0,0), "Foot_R": (14,0,0),
-                   "UpperArm_L": (-22,0,-34), "Forearm_L": (-18,0,0), "UpperArm_R": (24,0,34), "Forearm_R": (-10,0,0)}), (0,0,0)),
+                   "UpperArm_L": (-30,0,34), "Forearm_L": (-18,0,0), "UpperArm_R": (12,0,-34), "Forearm_R": (-10,0,0)}), (0,0,0)),
         (9,  pose({"Chest": (3,0,0), "Thigh_L": (4,0,0), "Shin_L": (-12,0,0), "Thigh_R": (6,0,0), "Shin_R": (-40,0,0)}), (0,-0.030,0)),
         (17, pose({"Hips": (0,0,4), "Chest": (4,0,-5), "Thigh_R": (26,0,0), "Shin_R": (-8,0,0), "Foot_R": (-10,0,0),
                    "Thigh_L": (-22,0,0), "Shin_L": (-26,0,0), "Foot_L": (14,0,0),
-                   "UpperArm_R": (-22,0,34), "Forearm_R": (-18,0,0), "UpperArm_L": (24,0,-34), "Forearm_L": (-10,0,0)}), (0,0,0)),
+                   "UpperArm_R": (-30,0,-34), "Forearm_R": (-18,0,0), "UpperArm_L": (12,0,34), "Forearm_L": (-10,0,0)}), (0,0,0)),
         (25, pose({"Chest": (3,0,0), "Thigh_R": (4,0,0), "Shin_R": (-12,0,0), "Thigh_L": (6,0,0), "Shin_L": (-40,0,0)}), (0,-0.030,0)),
         (32, pose({"Hips": (0,0,-4), "Chest": (4,0,5), "Thigh_L": (26,0,0), "Shin_L": (-8,0,0), "Foot_L": (-10,0,0),
                    "Thigh_R": (-22,0,0), "Shin_R": (-26,0,0), "Foot_R": (14,0,0),
-                   "UpperArm_L": (-22,0,-34), "Forearm_L": (-18,0,0), "UpperArm_R": (24,0,34), "Forearm_R": (-10,0,0)}), (0,0,0)),
+                   "UpperArm_L": (-30,0,34), "Forearm_L": (-18,0,0), "UpperArm_R": (12,0,-34), "Forearm_R": (-10,0,0)}), (0,0,0)),
     ])
     create_action(arm_obj, "Run", 20, [
         (1,  pose({"Spine": (10,0,0), "Chest": (8,0,8), "Thigh_L": (44,0,0), "Shin_L": (-16,0,0), "Thigh_R": (-36,0,0), "Shin_R": (-60,0,0),
-                   "UpperArm_L": (-40,0,-32), "Forearm_L": (-74,0,0), "UpperArm_R": (40,0,32), "Forearm_R": (-66,0,0)}), (0,0.035,0)),
+                   "UpperArm_L": (-46,0,32), "Forearm_L": (-74,0,0), "UpperArm_R": (26,0,-32), "Forearm_R": (-66,0,0)}), (0,0.035,0)),
         (6,  pose({"Spine": (12,0,0), "Chest": (8,0,0), "Thigh_L": (10,0,0), "Shin_L": (-24,0,0), "Thigh_R": (14,0,0), "Shin_R": (-76,0,0),
                    "Forearm_L": (-70,0,0), "Forearm_R": (-70,0,0)}), (0,-0.042,0)),
         (11, pose({"Spine": (10,0,0), "Chest": (8,0,-8), "Thigh_R": (44,0,0), "Shin_R": (-16,0,0), "Thigh_L": (-36,0,0), "Shin_L": (-60,0,0),
-                   "UpperArm_R": (-40,0,32), "Forearm_R": (-74,0,0), "UpperArm_L": (40,0,-32), "Forearm_L": (-66,0,0)}), (0,0.035,0)),
+                   "UpperArm_R": (-46,0,-32), "Forearm_R": (-74,0,0), "UpperArm_L": (26,0,32), "Forearm_L": (-66,0,0)}), (0,0.035,0)),
         (16, pose({"Spine": (12,0,0), "Chest": (8,0,0), "Thigh_R": (10,0,0), "Shin_R": (-24,0,0), "Thigh_L": (14,0,0), "Shin_L": (-76,0,0),
                    "Forearm_L": (-70,0,0), "Forearm_R": (-70,0,0)}), (0,-0.042,0)),
         (20, pose({"Spine": (10,0,0), "Chest": (8,0,8), "Thigh_L": (44,0,0), "Shin_L": (-16,0,0), "Thigh_R": (-36,0,0), "Shin_R": (-60,0,0),
-                   "UpperArm_L": (-40,0,-32), "Forearm_L": (-74,0,0), "UpperArm_R": (40,0,32), "Forearm_R": (-66,0,0)}), (0,0.035,0)),
+                   "UpperArm_L": (-46,0,32), "Forearm_L": (-74,0,0), "UpperArm_R": (26,0,-32), "Forearm_R": (-66,0,0)}), (0,0.035,0)),
     ])
     create_action(arm_obj, "Jump", 30, [
         (1,  pose({}), (0,0,0)),

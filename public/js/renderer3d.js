@@ -9,6 +9,7 @@ FS.Renderer = (function () {
   let scene, camera, renderer, overlayCanvas, octx;
   let sunLight, hemiLight, sunOrb, moonOrb, starPoints, villageLights = [];
   let skyDome, skyUniforms, waterUniforms, grassInstanced, grassDummyData = [];
+  let tileMats = null;
   let groundGroup, waterMesh, riverMesh, fountainDrops = [], rowboatGroup, duckGroup;
   let farmerGroup, farmerParts, fishingLine, bobberMesh;
   let cursorGroup, previewAuraGroup, lensGroup;
@@ -125,24 +126,38 @@ FS.Renderer = (function () {
       }
     }, 256);
 
+    // Rich warm golden-olive grass (inspired by Farming Simulator 25's sunlit meadow!)
     textures.grassGrain = makeCanvasTex((cx, s) => {
-      // Seamless lush organic Cambodian meadow turf (no square borders!)
-      cx.fillStyle = '#6e8c4b'; cx.fillRect(0, 0, s, s);
-      for (let i = 0; i < 160; i++) {
-        const x = Math.random() * s, y = Math.random() * s, rad = 14 + Math.random() * 32;
+      cx.fillStyle = '#5f6934'; cx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 200; i++) {
+        const x = Math.random() * s, y = Math.random() * s, rad = 16 + Math.random() * 38;
         const grad = cx.createRadialGradient(x, y, 2, x, y, rad);
-        const warm = Math.random() > 0.45;
-        grad.addColorStop(0, warm ? 'rgba(132,158,78,0.18)' : 'rgba(66,94,42,0.16)');
+        const r = Math.random();
+        grad.addColorStop(0, r > 0.55 ? 'rgba(138,118,54,0.22)' : (r > 0.25 ? 'rgba(72,88,36,0.22)' : 'rgba(116,132,58,0.18)'));
         grad.addColorStop(1, 'rgba(0,0,0,0)');
         cx.fillStyle = grad; cx.beginPath(); cx.arc(x, y, rad, 0, Math.PI * 2); cx.fill();
       }
-      for (let i = 0; i < 1400; i++) {
-        cx.fillStyle = i % 2 === 0 ? 'rgba(42,66,26,0.22)' : 'rgba(176,196,112,0.16)';
+      for (let i = 0; i < 2200; i++) {
+        cx.fillStyle = i % 3 === 0 ? 'rgba(170,148,72,0.22)' : (i % 2 === 0 ? 'rgba(42,48,20,0.26)' : 'rgba(104,116,48,0.20)');
         const x = Math.random() * s, y = Math.random() * s;
-        cx.fillRect(x, y, 1.5, 4 + Math.random() * 4);
+        cx.fillRect(x, y, 1.5, 3 + Math.random() * 5);
       }
     }, 256);
     textures.grassGrain.repeat.set(1, 1);
+
+    // DEDICATED non-shared terrain materials (FIXES the solid blue floor bug!)
+    tileMats = {
+      grassA:   new THREE.MeshStandardMaterial({ map: textures.grassGrain, color: '#a89f6d', roughness: 0.94, metalness: 0.0 }),
+      grassB:   new THREE.MeshStandardMaterial({ map: textures.grassGrain, color: '#978e5b', roughness: 0.95, metalness: 0.0 }),
+      grassC:   new THREE.MeshStandardMaterial({ map: textures.grassGrain, color: '#b4a56f', roughness: 0.93, metalness: 0.0 }),
+      path:     new THREE.MeshStandardMaterial({ map: textures.path,       color: '#bfa17c', roughness: 0.96, metalness: 0.0 }),
+      plaza:    new THREE.MeshStandardMaterial({ map: textures.plaza,      color: '#c4b89f', roughness: 0.88, metalness: 0.0 }),
+      soilDry:  new THREE.MeshStandardMaterial({ map: textures.soilDry,    color: '#d8c4a6', roughness: 0.94, metalness: 0.0 }),
+      soilWet:  new THREE.MeshStandardMaterial({ map: textures.soilWet,    color: '#b8a088', roughness: 0.62, metalness: 0.05 }),
+      mulch:    new THREE.MeshStandardMaterial({ map: textures.soilWet,    color: '#c7aa78', roughness: 0.88, metalness: 0.0 }),
+      dock:     new THREE.MeshStandardMaterial({ color: '#6b472b',         roughness: 0.86, metalness: 0.0 }),
+      waterBed: new THREE.MeshStandardMaterial({ color: '#242c22',         roughness: 0.98, metalness: 0.0 })
+    };
   }
 
   function mat(color, opts = {}) {
@@ -291,54 +306,58 @@ FS.Renderer = (function () {
     );
     scene.add(skyDome);
 
-    // 2. Vast Rolling Cambodian Countryside Plane + Sculpted Distant Cardamom Mountain Ridge Ring
+    // 2. Vast Rolling Golden-Olive Countryside Plane (matches FS25 sunlit meadow!)
+    textures.outerGrass = textures.grassGrain.clone();
+    textures.outerGrass.needsUpdate = true;
+    textures.outerGrass.repeat.set(16, 16);
     const outerGround = new THREE.Mesh(
-      new THREE.CircleGeometry(82, 64),
-      new THREE.MeshStandardMaterial({ map: textures.grassGrain, color: '#8ca16b', roughness: 0.96, metalness: 0.0 })
+      new THREE.CircleGeometry(88, 64),
+      new THREE.MeshStandardMaterial({ map: textures.outerGrass, color: '#9c8f5e', roughness: 0.96, metalness: 0.0 })
     );
     outerGround.rotation.x = -Math.PI / 2;
     outerGround.position.set(0, -0.26, 0);
     outerGround.receiveShadow = true;
-    textures.grassGrain.repeat.set(1, 1);
     scene.add(outerGround);
 
-    // Sculpted rolling distant misty mountain ridge (replaces toy cone pyramids!)
-    const ridgeGeo = new THREE.CylinderGeometry(58, 66, 16, 96, 4, true);
+    // Sculpted rolling distant misty hills
+    const ridgeGeo = new THREE.CylinderGeometry(58, 66, 15, 96, 4, true);
     const rPos = ridgeGeo.attributes.position;
     for (let i = 0; i < rPos.count; i++) {
       const y = rPos.getY(i);
       if (y > 0) {
         const a = Math.atan2(rPos.getZ(i), rPos.getX(i));
-        const hMod = Math.sin(a * 5.0) * 3.8 + Math.sin(a * 11.0 + 1.2) * 2.2 + Math.cos(a * 19.0) * 1.1;
-        rPos.setY(i, y * 0.55 + hMod);
+        const hMod = Math.sin(a * 5.0) * 3.5 + Math.sin(a * 11.0 + 1.2) * 2.1 + Math.cos(a * 19.0) * 1.1;
+        rPos.setY(i, y * 0.52 + hMod);
       }
     }
     ridgeGeo.computeVertexNormals();
     const ridgeMesh = new THREE.Mesh(
       ridgeGeo,
-      new THREE.MeshStandardMaterial({ color: '#5c7260', roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide })
+      new THREE.MeshStandardMaterial({ color: '#8f845e', roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide })
     );
     ridgeMesh.position.y = -0.5;
     scene.add(ridgeMesh);
 
-    // 3. Instanced Swaying Tropical Grass Blades (2,400 blades, 1 single draw call!)
-    const gBlade = new THREE.ConeGeometry(0.032, 0.34, 3);
-    gBlade.translate(0, 0.17, 0);
-    const gMat = new THREE.MeshStandardMaterial({ color: '#789e4c', roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide });
-    const gCount = isMobileGPU ? 900 : 2400;
+    // 3. Instanced Warm Golden-Olive Meadow Grass (strictly on DRY LAND — NO river spikes!)
+    const gBlade = new THREE.ConeGeometry(0.036, 0.42, 3);
+    gBlade.translate(0, 0.21, 0);
+    const gMat = new THREE.MeshStandardMaterial({ color: '#84783e', roughness: 0.90, metalness: 0.0, side: THREE.DoubleSide });
+    const gCount = isMobileGPU ? 1100 : 2800;
     grassInstanced = new THREE.InstancedMesh(gBlade, gMat, gCount);
     const dm = new THREE.Object3D();
     for (let i = 0; i < gCount; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const rad = 11 + Math.random() * 22;
+      const rad = 14 + Math.random() * 24;
       const px = Math.cos(ang) * rad * 1.25;
-      const pz = Math.sin(ang) * rad * 0.92;
-      // Avoid river water strip
-      const skip = pz > gz(18.5) && pz < gz(24.2);
-      const sy = skip ? 0.001 : (0.65 + Math.random() * 0.95);
-      dm.position.set(px, skip ? -5 : -0.24, pz);
-      dm.rotation.set((Math.random() - 0.5) * 0.25, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.25);
-      dm.scale.set(0.8 + Math.random() * 0.5, sy, 0.8);
+      const pz = Math.sin(ang) * rad * 0.90;
+      const inRiver = pz > gz(27.0);
+      const inPond = px > gx(18.2) && px < gx(22.2) && pz > gz(16.2) && pz < gz(20.0);
+      const inLotus = px > gx(32.2) && px < gx(39.0) && pz > gz(18.2) && pz < gz(24.0);
+      const skip = inRiver || inPond || inLotus;
+      const sy = skip ? 0.001 : (0.55 + Math.random() * 1.15);
+      dm.position.set(px, skip ? -6 : -0.22, pz);
+      dm.rotation.set((Math.random() - 0.5) * 0.32, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.32);
+      dm.scale.set(0.85 + Math.random() * 0.5, sy, 0.85);
       dm.updateMatrix();
       grassInstanced.setMatrixAt(i, dm.matrix);
       grassDummyData.push({ px, pz, skip, sy, phase: Math.random() * 6.28, ry: dm.rotation.y });
@@ -365,12 +384,12 @@ FS.Renderer = (function () {
     starPoints = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#fff8dc', size: 0.3, transparent: true, opacity: 0 }));
     scene.add(starPoints);
 
-    // 4. Custom Animated Rippling Mekong River & Farm Pond Water Shader!
+    // 4. Golden-Hour Reflective Mekong River Shader (matches FS25 warm riverbank shimmer!)
     waterUniforms = {
       uTime: { value: 0 },
-      uShallowColor: { value: new THREE.Color('#3b7e7c') },
-      uDeepColor: { value: new THREE.Color('#1c464f') },
-      uSunColor: { value: new THREE.Color('#ffe8b6') },
+      uShallowColor: { value: new THREE.Color('#7a7d52') },
+      uDeepColor: { value: new THREE.Color('#2c3a32') },
+      uSunColor: { value: new THREE.Color('#ffe0a3') },
       uSunDir: { value: new THREE.Vector3(0.45, 0.55, -0.7).normalize() }
     };
     const waterShaderMat = new THREE.ShaderMaterial({
@@ -709,13 +728,11 @@ FS.Renderer = (function () {
   function buildTerrainTiles() {
     groundGroup = new THREE.Group();
     scene.add(groundGroup);
+    const geo = new THREE.BoxGeometry(1.0, 0.24, 1.0);
     for (let y = 0; y < C.MAP_H; y++) {
       tileMeshes[y] = [];
       for (let x = 0; x < C.MAP_W; x++) {
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(1.0, 0.24, 1.0),
-          mat('#77aa63', { map: textures.grassGrain })
-        );
+        const mesh = new THREE.Mesh(geo, tileMats.grassA);
         mesh.position.set(gx(x), -0.12, gz(y));
         mesh.receiveShadow = true;
         mesh.userData = { tx: x, ty: y, sig: '' };
@@ -733,22 +750,28 @@ FS.Renderer = (function () {
       if (m.userData.sig === sig) continue;
       m.userData.sig = sig;
 
-      if (t.base === 'water') { m.position.y = -0.38; m.material.map = null; m.material.color.set('#305463'); }
-      else if (t.base === 'dock') { m.position.y = -0.02; m.material.map = null; m.material.color.set('#8f5f3b'); }
-      else if (t.base === 'plaza' || t.base === 'fountain') { m.position.y = -0.09; m.material.map = textures.plaza; m.material.color.set('#ffffff'); }
-      else if (t.base === 'path') { m.position.y = -0.09; m.material.map = textures.path; m.material.color.set('#ffffff'); }
-      else if (t.tilled) {
+      if (t.base === 'water') {
+        m.position.y = -0.38;
+        m.material = tileMats.waterBed;
+      } else if (t.base === 'dock') {
+        // Under arched wooden bridge (x=16..17, y=27..31), hide boxy slab so real Blender bridge spans water!
+        const underBridge = (x === 16 || x === 17) && y >= 28 && y <= 31;
+        m.position.y = underBridge ? -0.45 : -0.02;
+        m.material = underBridge ? tileMats.waterBed : tileMats.dock;
+      } else if (t.base === 'plaza' || t.base === 'fountain') {
+        m.position.y = -0.09;
+        m.material = tileMats.plaza;
+      } else if (t.base === 'path') {
+        m.position.y = -0.09;
+        m.material = tileMats.path;
+      } else if (t.tilled) {
         m.position.y = -0.04;
-        m.material.map = wet ? textures.soilWet : textures.soilDry;
-        m.material.color.set(t.mulched > 0 ? '#e3c796' : '#ffffff');
+        m.material = t.mulched > 0 ? tileMats.mulch : (wet ? tileMats.soilWet : tileMats.soilDry);
       } else {
         m.position.y = -0.12;
-        m.material.map = textures.grassGrain;
-        // Seamless natural meadow turf — NO checkerboard square alternating colors!
-        const tint = ((x * 7 + y * 13) % 5) === 0 ? '#dbe5c5' : (((x * 3 + y * 11) % 7) === 0 ? '#c9d7b0' : '#d2dfb9');
-        m.material.color.set(tint);
+        const idx = (x * 7 + y * 13) % 5;
+        m.material = idx === 0 ? tileMats.grassC : (idx === 1 ? tileMats.grassB : tileMats.grassA);
       }
-      m.material.needsUpdate = true;
 
       if (m.userData.ghMesh) { m.remove(m.userData.ghMesh); m.userData.ghMesh = null; }
       if (t.greenhouse) {
@@ -1133,7 +1156,17 @@ FS.Renderer = (function () {
         const wantGlbTree = (pk === 'pine' || pk === 'oak' || pk === 'blossom') && FS.Assets && FS.Assets.get(pk === 'blossom' ? 'banana_tree' : 'sugar_palm');
         if (!prev || prev.userData.sig !== psig || (wantGlbTree && !prev.userData.isGlb)) {
           if (prev) scene.remove(prev);
-          const pg = makePropGroup(pk, season); pg.position.set(gx(x), 0, gz(y)); pg.userData.sig = psig;
+          const pg = makePropGroup(pk, season);
+          pg.position.set(gx(x), 0, gz(y));
+          // Natural organic variation on trees so groves never look like robotic straight rows!
+          if (pk === 'pine' || pk === 'oak' || pk === 'blossom') {
+            const h = (x * 31 + y * 17) % 100;
+            pg.position.x += ((h % 9) - 4) * 0.07;
+            pg.position.z += (((h >> 2) % 9) - 4) * 0.07;
+            pg.rotation.y = (h * 0.63) % (Math.PI * 2);
+            pg.scale.setScalar(0.76 + (h % 5) * 0.12);
+          }
+          pg.userData.sig = psig;
           scene.add(pg); propMeshes.set(k, pg);
         }
       }
@@ -1232,14 +1265,14 @@ FS.Renderer = (function () {
     const ang = dayT * Math.PI;
     sunLight.position.set(Math.cos(ang) * 20, Math.max(4, Math.sin(ang) * 22), 10);
     sunOrb.position.set(Math.cos(ang) * 28, Math.sin(ang) * 24 - 2, -26);
-    sunOrb.visible = hr >= 5.5 && hr <= 20;
-    moonOrb.visible = hr >= 18.5 || hr <= 6.8;
+    sunOrb.visible = false;
+    moonOrb.visible = hr >= 19.2 || hr <= 6.2;
 
-    let skyHex = '#d5e4df', topHex = '#2f6ea6', sunCol = '#ffeac2', sunInt = 1.35, hemiInt = 0.88, lampInt = 0.0, cloudA = 0.55;
-    if (hr < 8.4) { skyHex = '#f2cfb0'; topHex = '#4874a8'; sunCol = '#ffd096'; sunInt = 1.08; hemiInt = 0.78; lampInt = 0.8; cloudA = 0.48; }
-    else if (hr >= 16.8 && hr < 19.6) { skyHex = '#e6a87d'; topHex = '#3a4b7d'; sunCol = '#ff9c5a'; sunInt = 1.02; hemiInt = 0.66; lampInt = 1.4; cloudA = 0.62; }
-    else if (hr >= 19.6 || hr < 6.2) { skyHex = '#192238'; topHex = '#090f20'; sunCol = '#9cb8ff'; sunInt = 0.40; hemiInt = 0.36; lampInt = 2.6; cloudA = 0.16; }
-    if (weather.id === 'rainy' || weather.id === 'storm') { skyHex = '#7c8b91'; topHex = '#4a5a66'; sunInt *= 0.58; cloudA = 0.88; }
+    let skyHex = '#d4c39e', topHex = '#6c8ba6', sunCol = '#ffdba0', sunInt = 1.65, hemiInt = 0.80, lampInt = 0.0, cloudA = 0.48;
+    if (hr < 8.8) { skyHex = '#dfc092'; topHex = '#7286a0'; sunCol = '#ffc982'; sunInt = 1.48; hemiInt = 0.72; lampInt = 0.35; cloudA = 0.44; }
+    else if (hr >= 16.5 && hr < 19.6) { skyHex = '#d9a16d'; topHex = '#4b5c7d'; sunCol = '#ffaa64'; sunInt = 1.38; hemiInt = 0.62; lampInt = 1.4; cloudA = 0.56; }
+    else if (hr >= 19.6 || hr < 6.0) { skyHex = '#192238'; topHex = '#090f20'; sunCol = '#9cb8ff'; sunInt = 0.38; hemiInt = 0.34; lampInt = 2.6; cloudA = 0.16; }
+    if (weather.id === 'rainy' || weather.id === 'storm') { skyHex = '#7c827e'; topHex = '#4a5458'; sunInt *= 0.58; cloudA = 0.88; }
 
     // Smooth gradual weather blending (NO jarring instant snaps!)
     if (skyUniforms) {
@@ -1275,8 +1308,11 @@ FS.Renderer = (function () {
 
     villageLights.forEach(pl => pl.intensity = lampInt);
     (scene.userData.houses || []).forEach(h => { if (h.userData.winMat) h.userData.winMat.emissiveIntensity = lampInt > 0.7 ? 1.25 : 0.1; });
-    starPoints.material.opacity = hr >= 19.0 || hr <= 6.3 ? 0.92 : 0.0;
-    fireflyPoints.material.opacity = hr >= 18.4 || hr <= 6.5 ? 0.88 : 0.0;
+    // Hide moon & stars completely during daylight!
+    sunOrb.visible = false; // atmospheric shader already draws crisp warm golden sun disc glow!
+    moonOrb.visible = hr >= 19.2 || hr <= 6.2;
+    starPoints.material.opacity = hr >= 19.4 || hr <= 6.0 ? 0.88 : 0.0;
+    fireflyPoints.material.opacity = hr >= 18.8 || hr <= 6.2 ? 0.82 : 0.0;
     fireflyPoints.rotation.y += dt * 0.05;
 
     // Weather particles
