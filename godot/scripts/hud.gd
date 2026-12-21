@@ -99,7 +99,7 @@ func _ready() -> void:
 	_refresh()
 
 func _refresh() -> void:
-	var s := GameManager.seasons[GameManager.season_index]
+	var s: String = str(GameManager.seasons[GameManager.season_index])
 	clock_lbl.text = "%s · Day %d · %s (%s)" % [s, GameManager.day, GameManager.format_clock(), GameManager.weather.capitalize()]
 	gold_lbl.text = "%d Riel" % GameManager.money
 	stam_bar.value = GameManager.stamina
