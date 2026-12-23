@@ -91,7 +91,7 @@ function makeInitialFarm() {
     weatherChangedAt: Date.now(),
     npcHearts: { mira: 1, rowan: 1, tessa: 1, finn: 1 },
     tuktukLeavingUntil: 0,
-    chat: [{ sys: true, text: 'Welcome to Kampong Day! Farm, sell & play together in one session.', ts: Date.now() }]
+    chat: [{ sys: true, text: 'Welcome to Jomka! Farm, sell & play together in one session.', ts: Date.now() }]
   };
 }
 
@@ -160,7 +160,7 @@ function saveRooms() {
   } catch {}
 }
 function getRoom(code) {
-  const key = String(code || 'KAMPONG').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'KAMPONG';
+  const key = String(code || 'JOMKA').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'JOMKA';
   if (!rooms.has(key)) rooms.set(key, makeInitialFarm());
   return { code: key, farm: rooms.get(key) };
 }
@@ -168,7 +168,7 @@ loadRooms();
 
 const app = express();
 app.use(express.static(PUBLIC_DIR, { maxAge: '5m' }));
-app.get('/health', (_req, res) => res.json({ ok: true, game: 'Kampong Day', studio: 'JUPE STUDIO', rooms: rooms.size, playersOnline: clients.size }));
+app.get('/health', (_req, res) => res.json({ ok: true, game: 'Jomka', rooms: rooms.size, playersOnline: clients.size }));
 app.get('/api/catalog', (_req, res) => res.json({ crops: CROPS, goods: GOODS }));
 
 const server = http.createServer(app);
@@ -194,7 +194,7 @@ function pushState(roomCode, fx = null) {
 
 wss.on('connection', (ws, req) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  const { code: roomCode, farm } = getRoom(url.searchParams.get('room') || 'KAMPONG');
+  const { code: roomCode, farm } = getRoom(url.searchParams.get('room') || 'JOMKA');
   const id = 'f' + nextPid++;
   const colors = ['#e05348', '#2a9df4', '#4db848', '#f5a623', '#9b59b6'];
   const player = {
@@ -507,5 +507,5 @@ setInterval(() => {
 }, 1000);
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🌾 Kampong Day (Hay Day × Cambodia · JUPE STUDIO) live on http://localhost:${PORT}`);
+  console.log(`🌾 Jomka live on http://localhost:${PORT}`);
 });

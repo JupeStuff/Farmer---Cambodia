@@ -1,7 +1,7 @@
 {
-  "name": "kampong-day",
-  "version": "1.0.0",
-  "description": "Kampong Day — Brand-new Hay Day-style multiplayer Cambodian farming game by JUPE STUDIO (Blender 5.3 + Figma)",
+  "name": "jomka",
+  "version": "2.0.0",
+  "description": "Jomka — Cozy Hay Day-style multiplayer Cambodian farming game (Blender 5.3 + Figma)",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js"

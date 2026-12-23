@@ -1,8 +1,8 @@
 (function () {
   const S = window.KD_SOUND;
   const qs = new URLSearchParams(location.search);
-  let roomCode = (qs.get('room') || localStorage.getItem('kd_room') || 'KAMPONG').toUpperCase();
-  let playerName = localStorage.getItem('kd_name') || 'Khmer Farmer';
+  let roomCode = (qs.get('room') || localStorage.getItem('jomka_room') || 'JOMKA').toUpperCase();
+  let playerName = localStorage.getItem('jomka_name') || '';
 
   let settings = { volume: 0.8, sfx: true, ambience: true, quality: 'high' };
   try { Object.assign(settings, JSON.parse(localStorage.getItem('kd_settings') || '{}')); } catch {}
@@ -93,11 +93,11 @@
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.78;
+  renderer.toneMappingExposure = 0.96;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#66bde8');
-  scene.fog = new THREE.Fog('#8cd495', 62, 145);
+  scene.background = new THREE.Color('#6ec9f7');
+  scene.fog = new THREE.Fog('#b5e6ba', 68, 160);
 
   const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 220);
   let camTarget = new THREE.Vector3(-0.8, 0, -0.4);
@@ -110,15 +110,15 @@
   }
   updateCamera();
 
-  const hemi = new THREE.HemisphereLight('#d6f2ff', '#4b8228', 0.45);
+  const hemi = new THREE.HemisphereLight('#e8f7ff', '#62a33a', 0.62);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#fff0c4', 1.02);
-  sun.position.set(22, 34, 24);
+  const sun = new THREE.DirectionalLight('#fff4d1', 1.28);
+  sun.position.set(22, 36, 26);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -38; sun.shadow.camera.right = 38;
   sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -34;
-  sun.shadow.bias = -0.0005;
+  sun.shadow.bias = -0.0003;
   scene.add(sun);
 
   function applyQuality() {
@@ -159,10 +159,10 @@
   dctx.fillStyle = dg; dctx.fillRect(0, 0, 64, 64);
   const softDot = new THREE.CanvasTexture(dotCanvas);
 
-  // HUGE 220x220 Expanded Cambodian Valley!
+  // HUGE 220x220 Vibrant Sunlit Cambodian Valley!
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(220, 220),
-    new THREE.MeshStandardMaterial({ map: grassDiff, normalMap: grassNor, normalScale: new THREE.Vector2(0.55, 0.55), color: '#6ea844', roughness: 0.94 })
+    new THREE.MeshStandardMaterial({ map: grassDiff, normalMap: grassNor, normalScale: new THREE.Vector2(0.60, 0.60), color: '#90cc5e', roughness: 0.90 })
   );
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   scene.add(ground);
@@ -227,10 +227,10 @@
       }`
   });
   const river = new THREE.Mesh(new THREE.PlaneGeometry(220, 18, 64, 10), riverMat);
-  river.rotation.x = -Math.PI / 2; river.position.set(0, 0.04, 18.4); scene.add(river);
+  river.rotation.x = -Math.PI / 2; river.position.set(0, 0.12, 18.4); scene.add(river);
 
   const pond = new THREE.Mesh(new THREE.CircleGeometry(5.8, 32), riverMat);
-  pond.rotation.x = -Math.PI / 2; pond.position.set(-20.0, 0.045, 0.5); scene.add(pond);
+  pond.rotation.x = -Math.PI / 2; pond.position.set(-20.0, 0.12, 0.5); scene.add(pond);
 
   // --- LUSH HAY DAY PROPS (Makes the WHOLE map vibrant & bursting with life!) ---
   // Cobblestone stepping stones connecting Farmstead -> Market -> Village -> Bridge!
@@ -262,30 +262,16 @@
     rk.scale.set(1.25, 0.62, 1.0); rk.position.set(rx, 0.25, rz); rk.castShadow = true; rk.receiveShadow = true; scene.add(rk);
   });
 
-  // 42 lush flowering bushes & garden patches scattered around farm & village!
-  const bushSpots = [
-    [-13.5,-6.5],[-12.8,-8.8],[-7.8,-10.2],[-4.2,-9.6],[0.5,-9.5],[3.4,-6.8],[3.8,-4.2],
-    [11.2,-2.6],[11.5,1.8],[11.4,4.2],[15.6,-3.8],[15.8,-7.2],[20.5,-6.8],[24.5,-6.8],
-    [29.8,-2.8],[29.5,5.8],[24.2,5.6],[19.5,5.2],[16.8,5.8],[-14.2,1.2],[-15.2,-2.2],
-    [-16.2,4.8],[-11.5,5.8],[-9.5,5.4],[-4.2,5.4],[1.8,5.4],[3.6,5.8],[-16.8,0.8],
-    [-24.2,-2.8],[-23.5,3.5],[-18.0,-5.5],[8.5,-10.5],[2.5,-10.8],[17.2,10.6],[25.5,10.8]
-  ];
-  for (let i = 0; i < bushSpots.length; i++) {
-    const [bx, bz] = bushSpots[i];
-    const bg = new THREE.Group(); bg.position.set(bx, 0, bz);
-    const sc = 0.72 + (i % 3) * 0.22;
-    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.68 * sc, 10, 8), i % 2 === 0 ? bushMatA : bushMatB);
-    b1.scale.set(1.2, 0.78, 1.0); b1.position.y = 0.42 * sc; b1.castShadow = true; bg.add(b1);
-    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.45 * sc, 8, 6), i % 2 === 0 ? bushMatB : bushMatA);
-    b2.position.set(0.42 * sc, 0.32 * sc, 0.2 * sc); b2.castShadow = true; bg.add(b2);
-    if (i % 2 === 0) {
-      for (let f = 0; f < 4; f++) {
-        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), new THREE.MeshBasicMaterial({ color: flCols[(i + f) % flCols.length] }));
-        fl.position.set((Math.random() - 0.5) * 0.85 * sc, 0.65 * sc, (Math.random() - 0.5) * 0.65 * sc);
-        bg.add(fl);
-      }
-    }
-    scene.add(bg);
+  // Soft grounded contact shadow disc helper so NO model ever looks floaty!
+  const cShadowCanvas = document.createElement('canvas'); cShadowCanvas.width = 64; cShadowCanvas.height = 64;
+  const csx = cShadowCanvas.getContext('2d');
+  const csg = csx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  csg.addColorStop(0, 'rgba(18,32,8,0.42)'); csg.addColorStop(1, 'rgba(18,32,8,0)');
+  csx.fillStyle = csg; csx.fillRect(0, 0, 64, 64);
+  const cShadowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cShadowCanvas), transparent: true, depthWrite: false });
+  function addContactShadow(parent, radius = 0.7) {
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), cShadowMat);
+    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.03; parent.add(disc);
   }
 
   // Shoreline cattail reeds along the Mekong River
@@ -461,6 +447,26 @@
   loadGlb('market_stall').then(m => { if (!m) return; const b = m.clone(); b.position.set(5.5, 0, 5.9); b.scale.setScalar(1.18); makeClickable(b, { type: 'market' }); scene.add(b); triggerPop(b); });
   loadGlb('quest_board').then(m => { if (!m) return; const b = m.clone(); b.position.set(-1.5, 0, 5.2); b.scale.setScalar(1.05); makeClickable(b, { type: 'quest' }); scene.add(b); triggerPop(b); });
   loadGlb('delivery_tuktuk').then(m => { if (!m) return; tuktukGroup = m.clone(); tuktukGroup.position.set(-3.2, 0, 7.6); tuktukGroup.rotation.y = Math.PI / 2; tuktukGroup.scale.setScalar(1.05); makeClickable(tuktukGroup, { type: 'order' }); scene.add(tuktukGroup); triggerPop(tuktukGroup); });
+
+  // 35 REAL Blender faceted flowering bushes (loaded after glbCache is initialized!)
+  const bushSpots = [
+    [-13.5,-6.5],[-12.8,-8.8],[-7.8,-10.2],[-4.2,-9.6],[0.5,-9.5],[3.4,-6.8],[3.8,-4.2],
+    [11.2,-2.6],[11.5,1.8],[11.4,4.2],[15.6,-3.8],[15.8,-7.2],[20.5,-6.8],[24.5,-6.8],
+    [29.8,-2.8],[29.5,5.8],[24.2,5.6],[19.5,5.2],[16.8,5.8],[-14.2,1.2],[-15.2,-2.2],
+    [-16.2,4.8],[-11.5,5.8],[-9.5,5.4],[-4.2,5.4],[1.8,5.4],[3.6,5.8],[-16.8,0.8],
+    [-24.2,-2.8],[-23.5,3.5],[-18.0,-5.5],[8.5,-10.5],[2.5,-10.8],[17.2,10.6],[25.5,10.8]
+  ];
+  loadGlb('bush_cozy').then(m => {
+    if (!m) return;
+    for (let i = 0; i < bushSpots.length; i++) {
+      const [bx, bz] = bushSpots[i];
+      const b = m.clone();
+      const sc = 0.85 + (i % 3) * 0.25;
+      b.position.set(bx, 0, bz); b.rotation.y = i * 1.1; b.scale.setScalar(sc);
+      addContactShadow(b, 0.85);
+      scene.add(b);
+    }
+  });
 
   // NEW: East Kampong Village Houses & Well!
   loadGlb('village_house_cozy').then(m => {
@@ -705,12 +711,12 @@
 
   // --- WEBSOCKET SHARED SESSION ---
   function connect(code) {
-    roomCode = (code || 'KAMPONG').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'KAMPONG';
-    localStorage.setItem('kd_room', roomCode);
+    roomCode = (code || 'JOMKA').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'JOMKA';
+    localStorage.setItem('jomka_room', roomCode);
     if (ws) ws.close();
     const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
     ws = new WebSocket(`${proto}${location.host}/ws?room=${encodeURIComponent(roomCode)}`);
-    ws.onopen = () => send({ type: 'profile', name: playerName });
+    ws.onopen = () => { if (playerName) send({ type: 'profile', name: playerName }); };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.type === 'welcome') {
@@ -795,7 +801,7 @@
     tabs.innerHTML = '';
 
     if (activeModal === 'shop') {
-      title.textContent = '🛒 Kampong Shop';
+      title.textContent = '🛒 Jomka Shop';
       tabs.innerHTML = ['seeds', 'farm', 'decor'].map(t => `<button class="tab-btn ${shopTab === t ? 'active' : ''}" data-t="${t}">${t === 'seeds' ? 'Seeds' : t === 'farm' ? 'Animals & Plots' : 'Decor'}</button>`).join('');
       tabs.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => { if (S) S.click(); shopTab = b.dataset.t; renderModal(); });
       if (shopTab === 'seeds') {
@@ -896,7 +902,7 @@
         <div class="chat-box">${(farm.chat || []).map(c => c.sys ? `<div style="color:#6c7d8f"><i>${c.text}</i></div>` : `<div><b style="color:${c.color || '#194f8f'}">${c.name}:</b> ${c.text}</div>`).join('')}</div>
         <form id="chatForm" style="display:flex;gap:8px"><input class="input-field" id="chatInp" placeholder="Say hello to friends..." style="flex:1" /><button class="dock-btn btn-blue" type="submit">Send</button></form>`;
       document.getElementById('btnJoinRoom').onclick = () => {
-        playerName = document.getElementById('inpName').value.trim() || 'Khmer Farmer'; localStorage.setItem('kd_name', playerName);
+        playerName = document.getElementById('inpName').value.trim() || playerName || 'Farmer'; localStorage.setItem('jomka_name', playerName);
         const nr = document.getElementById('inpRoom').value.trim(); if (nr.toUpperCase() !== roomCode) connect(nr); else send({ type: 'profile', name: playerName });
         toast(`Joined room ${roomCode}!`);
       };
@@ -916,13 +922,32 @@
   document.getElementById('introOverlay').onclick = finishIntro;
   setTimeout(finishIntro, 2600);
 
+  const entryInp = document.getElementById('entryNameInput');
+  const entryErr = document.getElementById('entryNameErr');
+  if (entryInp && playerName) entryInp.value = playerName;
+
   function enterGame(openCoop = false) {
+    const nm = (entryInp ? entryInp.value.trim() : '') || '';
+    if (!nm) {
+      if (entryErr) entryErr.classList.remove('hidden');
+      if (entryInp) {
+        entryInp.classList.remove('shake'); void entryInp.offsetWidth; entryInp.classList.add('shake');
+        entryInp.focus();
+      }
+      if (S) S.error();
+      return;
+    }
+    if (entryErr) entryErr.classList.add('hidden');
+    playerName = nm.slice(0, 18);
+    localStorage.setItem('jomka_name', playerName);
+    send({ type: 'profile', name: playerName });
     titleActive = false;
     document.getElementById('titleOverlay').classList.add('fade');
     camTarget.set(-0.8, 0, -0.4); camZoom = 38; updateCamera();
     if (S) { S.unlock(); S.quest(); }
     if (openCoop) setTimeout(() => openModal('coop'), 250);
   }
+  if (entryInp) entryInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') enterGame(false); });
   document.getElementById('btnEnterGame').onclick = () => enterGame(false);
   document.getElementById('btnTitleCoop').onclick = () => enterGame(true);
 
@@ -975,9 +1000,9 @@
       updateCamera();
     }
 
-    // Dynamic weather atmosphere blending!
+    // Dynamic bright Hay Day weather atmosphere blending!
     const w = (farm && farm.weather) || 'sunny';
-    const skyTargets = { sunny: ['#66bde8', '#8cd495', '#fff0c4', 1.02, 0.45], cloudy: ['#98b4c4', '#a8bfaa', '#e8eadc', 0.72, 0.50], sunset: ['#e89060', '#c48d68', '#ffad5c', 0.85, 0.36], rainy: ['#647d8c', '#6e847a', '#bfd0d6', 0.52, 0.42] };
+    const skyTargets = { sunny: ['#6ec9f7', '#b5e6ba', '#fff4d1', 1.28, 0.62], cloudy: ['#9dc0d4', '#bad1bd', '#f0f2e6', 0.94, 0.66], sunset: ['#f09b62', '#d49d72', '#ffb668', 1.05, 0.48], rainy: ['#6c8999', '#7d968a', '#cadce3', 0.72, 0.56] };
     const st = skyTargets[w] || skyTargets.sunny;
     scene.background.lerp(new THREE.Color(st[0]), dt * 1.2);
     scene.fog.color.lerp(new THREE.Color(st[1]), dt * 1.2);

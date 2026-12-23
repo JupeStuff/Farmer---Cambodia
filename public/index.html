@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#4f9e30" />
-  <title>Kampong Day — Cambodian Farming Game</title>
+  <title>Jomka — Cambodian Farming Game</title>
   <link rel="icon" href="assets/jupe-icon-512.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
@@ -33,7 +33,7 @@
       <div class="pill pill-sky"><span>💎</span><strong id="gemsText">20</strong></div>
       <button class="pill pill-green" id="btnCoopTop">
         <span class="dot-live"></span>
-        <span id="onlineText">1 Online · KAMPONG</span>
+        <span id="onlineText">1 Online · JOMKA</span>
       </button>
       <button class="pill pill-cream icon-pill" id="btnSettingsTop" title="Settings">⚙️</button>
     </div>
@@ -83,13 +83,17 @@
     </div>
   </div>
 
-  <!-- Stage 2: Floating Title Screen over Live Sweeping 3D Village -->
+  <!-- Stage 2: Floating Title Screen Requiring Player Name First! -->
   <div id="titleOverlay" class="hidden">
     <div class="title-float">
-      <div class="title-heading">Kampong Day</div>
+      <div class="title-heading">Jomka</div>
       <div class="title-sub">Cambodian Countryside Farm · Live Co-op Multiplayer</div>
+      <div class="name-gate">
+        <input id="entryNameInput" type="text" maxlength="18" placeholder="Enter your farmer name..." autocomplete="off" />
+        <small id="entryNameErr" class="hidden">Please enter your name to play!</small>
+      </div>
       <div class="title-actions">
-        <button id="btnEnterGame" class="dock-btn btn-green title-play">▶ Play Farm</button>
+        <button id="btnEnterGame" class="dock-btn btn-green title-play">▶ Play Jomka</button>
         <button id="btnTitleCoop" class="dock-btn btn-blue title-play">👥 Join Room</button>
       </div>
     </div>
