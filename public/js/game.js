@@ -93,11 +93,11 @@
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.96;
+  renderer.toneMappingExposure = 0.88;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#6ec9f7');
-  scene.fog = new THREE.Fog('#b5e6ba', 68, 160);
+  scene.background = new THREE.Color('#66c4ff');
+  scene.fog = new THREE.Fog('#c2e8c8', 78, 175);
 
   const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 220);
   let camTarget = new THREE.Vector3(-0.8, 0, -0.4);
@@ -110,14 +110,14 @@
   }
   updateCamera();
 
-  const hemi = new THREE.HemisphereLight('#e8f7ff', '#62a33a', 0.62);
+  const hemi = new THREE.HemisphereLight('#d6eeff', '#3a8c1e', 0.48);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#fff4d1', 1.28);
-  sun.position.set(22, 36, 26);
+  const sun = new THREE.DirectionalLight('#ffefc0', 1.18);
+  sun.position.set(24, 38, 28);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -38; sun.shadow.camera.right = 38;
-  sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -34;
+  sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
+  sun.shadow.camera.top = 36; sun.shadow.camera.bottom = -36;
   sun.shadow.bias = -0.0003;
   scene.add(sun);
 
@@ -135,21 +135,136 @@
   }
   applyQuality();
 
-  // Real Poly Haven PBR ground textures (rich organic micro-detail!)
-  const tLoader = new THREE.TextureLoader();
-  function pbrTex(url, rx, ry, isColor = true) {
-    const t = tLoader.load(url);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  // --- STYLIZED HAND-PAINTED HAY DAY TEXTURES (crisp, vibrant, sunlit — zero muddy noise!) ---
+  function makeCanvasTex(size, drawFn, rx = 1, ry = 1, alpha = false) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = size;
+    const ctx = cv.getContext('2d');
+    drawFn(ctx, size);
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = alpha ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    t.wrapT = alpha ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
     t.repeat.set(rx, ry);
-    if (isColor && t.encoding !== undefined) t.encoding = THREE.sRGBEncoding;
+    if (t.encoding !== undefined) t.encoding = THREE.sRGBEncoding;
+    t.anisotropy = 4;
     return t;
   }
-  const grassDiff = pbrTex('assets/textures/grass_diff.jpg', 32, 32, true);
-  const grassNor  = pbrTex('assets/textures/grass_nor.jpg', 32, 32, false);
-  const mudDiff   = pbrTex('assets/textures/mud_diff.jpg', 18, 2, true);
-  const mudNor    = pbrTex('assets/textures/mud_nor.jpg', 18, 2, false);
-  const soilDiff  = pbrTex('assets/textures/soil_diff.jpg', 1, 1, true);
-  const soilNor   = pbrTex('assets/textures/soil_nor.jpg', 1, 1, false);
+
+  // 1) Lush painted emerald-lime Hay Day meadow with soft stripes, clover & tiny wildflowers
+  const meadowTex = makeCanvasTex(512, (ctx, S) => {
+    ctx.fillStyle = '#5bb324';
+    ctx.fillRect(0, 0, S, S);
+    // Soft mown sunlit diagonal warmth
+    for (let y = 0; y < S; y += 128) {
+      ctx.fillStyle = 'rgba(132, 214, 54, 0.16)';
+      ctx.fillRect(0, y, S, 64);
+    }
+    // Painterly layered grass patches
+    for (let i = 0; i < 240; i++) {
+      const x = Math.random() * S, y = Math.random() * S, r = 10 + Math.random() * 26;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(54, 138, 22, 0.26)' : (i % 3 === 1 ? 'rgba(126, 206, 52, 0.22)' : 'rgba(74, 166, 30, 0.22)');
+      ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.65, Math.random() * 3.14, 0, Math.PI * 2); ctx.fill();
+    }
+    // Crisp little grass tufts (hand-painted V-blades)
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 320; i++) {
+      const x = Math.random() * S, y = Math.random() * S;
+      ctx.strokeStyle = i % 2 === 0 ? '#3e8a1a' : '#82d63a';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3, y - 7); ctx.moveTo(x, y); ctx.lineTo(x + 3, y - 6); ctx.stroke();
+    }
+    // Tiny sunlit clover & meadow daisies
+    for (let i = 0; i < 42; i++) {
+      const x = Math.random() * S, y = Math.random() * S;
+      ctx.fillStyle = i % 4 === 0 ? '#fff6b8' : (i % 4 === 1 ? '#ffffff' : '#ffeb6b');
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }, 22, 22, false);
+
+  // 2) Feathered warm golden-tan dirt road with subtle wheel ruts & pebbles (NO harsh dark plank!)
+  function makeDirtPathTex(horizontal = true) {
+    return makeCanvasTex(512, (ctx, S) => {
+      ctx.clearRect(0, 0, S, S);
+      const g = horizontal ? ctx.createLinearGradient(0, 0, 0, S) : ctx.createLinearGradient(0, 0, S, 0);
+      g.addColorStop(0.00, 'rgba(218, 174, 108, 0.0)');
+      g.addColorStop(0.14, 'rgba(214, 166, 96, 0.85)');
+      g.addColorStop(0.32, 'rgba(232, 189, 122, 1.0)');
+      g.addColorStop(0.50, 'rgba(222, 176, 108, 1.0)');
+      g.addColorStop(0.68, 'rgba(232, 189, 122, 1.0)');
+      g.addColorStop(0.86, 'rgba(214, 166, 96, 0.85)');
+      g.addColorStop(1.00, 'rgba(218, 174, 108, 0.0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+      // Soft sandy speckles & wheel track shading
+      for (let i = 0; i < 480; i++) {
+        const x = Math.random() * S, y = Math.random() * S;
+        const pos = horizontal ? y / S : x / S;
+        if (pos < 0.14 || pos > 0.86) continue;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(176, 124, 62, 0.25)' : 'rgba(255, 232, 184, 0.30)';
+        ctx.beginPath(); ctx.ellipse(x, y, 2 + Math.random() * 5, 1.5 + Math.random() * 3.5, Math.random() * 3, 0, Math.PI * 2); ctx.fill();
+      }
+      // Gentle darker cart-wheel ruts
+      ctx.fillStyle = 'rgba(166, 114, 54, 0.18)';
+      if (horizontal) { ctx.fillRect(0, S * 0.28, S, 26); ctx.fillRect(0, S * 0.64, S, 26); }
+      else { ctx.fillRect(S * 0.28, 0, 26, S); ctx.fillRect(S * 0.64, 0, 26, S); }
+    }, 1, 1, true);
+  }
+  const roadTexH = makeDirtPathTex(true);
+  const roadTexV = makeDirtPathTex(false);
+
+  // 3) Organic rounded sandy village courtyard with soft feathered grass blend (NO white square!)
+  const plazaTex = makeCanvasTex(512, (ctx, S) => {
+    ctx.clearRect(0, 0, S, S);
+    const rg = ctx.createRadialGradient(S / 2, S / 2, S * 0.18, S / 2, S / 2, S * 0.49);
+    rg.addColorStop(0.0, 'rgba(235, 198, 138, 1.0)');
+    rg.addColorStop(0.62, 'rgba(222, 178, 114, 0.96)');
+    rg.addColorStop(0.84, 'rgba(206, 158, 94, 0.58)');
+    rg.addColorStop(1.0, 'rgba(206, 158, 94, 0.0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(S / 2, S / 2, S * 0.49, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 360; i++) {
+      const a = Math.random() * Math.PI * 2, d = Math.random() * S * 0.42;
+      const x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(182, 132, 72, 0.22)' : 'rgba(255, 236, 196, 0.28)';
+      ctx.beginPath(); ctx.ellipse(x, y, 4 + Math.random() * 8, 3 + Math.random() * 5, a, 0, Math.PI * 2); ctx.fill();
+    }
+    // Cute cobblestone ring around the village well!
+    ctx.strokeStyle = 'rgba(164, 136, 102, 0.55)';
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      ctx.fillStyle = i % 2 === 0 ? '#e4d5b8' : '#cfb994';
+      ctx.beginPath(); ctx.arc(S / 2 + Math.cos(a) * 58, S / 2 + Math.sin(a) * 58, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }, 1, 1, true);
+
+  // 4) Rich hand-painted tilled crop bed soil (warm cocoa with sunlit plowed furrows!)
+  const tilledTex = makeCanvasTex(256, (ctx, S) => {
+    ctx.fillStyle = '#8b572a'; ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 6; i++) {
+      const y = i * (S / 6);
+      ctx.fillStyle = '#6d411c'; ctx.fillRect(8, y + 4, S - 16, 16);
+      ctx.fillStyle = '#a86f3c'; ctx.fillRect(10, y + 20, S - 20, 14);
+    }
+    for (let i = 0; i < 120; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(72, 40, 16, 0.25)' : 'rgba(196, 138, 78, 0.20)';
+      ctx.beginPath(); ctx.arc(Math.random() * S, Math.random() * S, 2 + Math.random() * 3, 0, Math.PI * 2); ctx.fill();
+    }
+  }, 1, 1, false);
+
+  // 5) Bright sunlit Golden Rice Terrace wave texture
+  const paddyGoldTex = makeCanvasTex(256, (ctx, S) => {
+    ctx.fillStyle = '#ebb926'; ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 8; i++) {
+      const y = i * (S / 8);
+      ctx.fillStyle = i % 2 === 0 ? '#f8d84a' : '#d89d1c';
+      ctx.fillRect(0, y, S, S / 8);
+    }
+    for (let i = 0; i < 160; i++) {
+      ctx.strokeStyle = i % 2 === 0 ? '#fff08a' : '#c68a14';
+      ctx.lineWidth = 2;
+      const x = Math.random() * S, y = Math.random() * S;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 6, y - 4); ctx.stroke();
+    }
+  }, 2, 1, false);
 
   // Soft circular glow sprite for fireflies, smoke & rain
   const dotCanvas = document.createElement('canvas'); dotCanvas.width = 64; dotCanvas.height = 64;
@@ -159,35 +274,48 @@
   dctx.fillStyle = dg; dctx.fillRect(0, 0, 64, 64);
   const softDot = new THREE.CanvasTexture(dotCanvas);
 
-  // HUGE 220x220 Vibrant Sunlit Cambodian Valley!
+  // HUGE 220x220 Vibrant Sunlit Hay Day Meadow!
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(220, 220),
-    new THREE.MeshStandardMaterial({ map: grassDiff, normalMap: grassNor, normalScale: new THREE.Vector2(0.60, 0.60), color: '#90cc5e', roughness: 0.90 })
+    new THREE.MeshStandardMaterial({ map: meadowTex, color: '#ffffff', roughness: 0.92, metalness: 0.0 })
   );
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   scene.add(ground);
 
-  // Seamless lush PBR meadow across the entire 220x220 valley (no flat border rectangle!)
-  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), new THREE.MeshStandardMaterial({ color: '#c4af8a', roughness: 0.92 }));
-  plaza.rotation.x = -Math.PI / 2; plaza.position.set(22.5, 0.02, -1.0); plaza.receiveShadow = true; scene.add(plaza);
-
-  // Main E-W dirt delivery road connecting West Orchard -> Farmstead -> Kampong Village
-  const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(110, 2.8),
-    new THREE.MeshStandardMaterial({ map: mudDiff, normalMap: mudNor, normalScale: new THREE.Vector2(0.75, 0.75), color: '#c49664', roughness: 0.96 })
+  // Soft organic rounded village courtyard (ZERO stark-white rectangle!)
+  const plaza = new THREE.Mesh(
+    new THREE.PlaneGeometry(22, 16),
+    new THREE.MeshStandardMaterial({ map: plazaTex, transparent: true, roughness: 0.94, depthWrite: false })
   );
-  road.rotation.x = -Math.PI / 2; road.position.set(2, 0.025, 7.6); road.receiveShadow = true; scene.add(road);
+  plaza.rotation.x = -Math.PI / 2; plaza.position.set(22.5, 0.024, -1.2); plaza.receiveShadow = true; scene.add(plaza);
 
-  // North scenic cross-road to Golden Rice Terraces
-  const roadN = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 18), new THREE.MeshStandardMaterial({ map: mudDiff, color: '#be915e', roughness: 0.96 }));
-  roadN.rotation.x = -Math.PI / 2; roadN.position.set(13.0, 0.022, -2.0); roadN.receiveShadow = true; scene.add(roadN);
+  // Main E-W warm golden dirt road with soft feathered edges
+  const road = new THREE.Mesh(
+    new THREE.PlaneGeometry(116, 3.8),
+    new THREE.MeshStandardMaterial({ map: roadTexH, transparent: true, roughness: 0.95, depthWrite: false })
+  );
+  road.rotation.x = -Math.PI / 2; road.position.set(2, 0.028, 7.2); road.receiveShadow = true; scene.add(road);
 
-  // Custom GLSL Animated Water Shader (rippling waves, sun shimmer, shoreline foam!)
+  // North scenic feathered cross-path to Golden Rice Terraces & Village
+  const roadN = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.5, 19),
+    new THREE.MeshStandardMaterial({ map: roadTexV, transparent: true, roughness: 0.95, depthWrite: false })
+  );
+  roadN.rotation.x = -Math.PI / 2; roadN.position.set(13.0, 0.026, -1.6); roadN.receiveShadow = true; scene.add(roadN);
+
+  // Soft sandy riverbank edge between the meadow road and the Mekong River
+  const bankStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(220, 2.2),
+    new THREE.MeshStandardMaterial({ map: roadTexH, transparent: true, opacity: 0.85, roughness: 0.96, depthWrite: false })
+  );
+  bankStrip.rotation.x = -Math.PI / 2; bankStrip.position.set(0, 0.05, 9.6); scene.add(bankStrip);
+
+  // Custom GLSL Animated Water Shader (rich tropical turquoise-cobalt with soft foam!)
   const waterUniforms = {
     uTime: { value: 0 },
-    uShallow: { value: new THREE.Color('#2fb5e6') },
-    uDeep: { value: new THREE.Color('#1373b0') },
-    uSun: { value: new THREE.Color('#fff2b8') }
+    uShallow: { value: new THREE.Color('#27c2e8') },
+    uDeep: { value: new THREE.Color('#1376bd') },
+    uSun: { value: new THREE.Color('#fff5c2') }
   };
   const riverMat = new THREE.ShaderMaterial({
     uniforms: waterUniforms,
@@ -310,23 +438,23 @@
   const pollenPts = new THREE.Points(pollenGeo, new THREE.PointsMaterial({ color: '#fff2a6', map: softDot, size: 0.34, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(pollenPts);
 
-  // Scenic North Golden Rice Terrace Fields (textured golden furrows with lush berms!)
-  const paddySoil = new THREE.MeshStandardMaterial({ map: soilDiff, normalMap: soilNor, normalScale: new THREE.Vector2(0.7, 0.7), color: '#664322', roughness: 0.94 });
-  const paddyGold = new THREE.MeshStandardMaterial({ map: grassDiff, normalMap: grassNor, normalScale: new THREE.Vector2(0.85, 0.85), color: '#dbb32c', roughness: 0.84 });
+  // Scenic North Golden Rice Terrace Fields (bright Hay Day golden harvest waves!)
+  const paddySoil = new THREE.MeshStandardMaterial({ color: '#9c6c34', roughness: 0.92 });
+  const paddyGold = new THREE.MeshStandardMaterial({ map: paddyGoldTex, color: '#ffffff', roughness: 0.80 });
   for (let gx = 0; gx < 5; gx++) {
     for (let gz = 0; gz < 2; gz++) {
       const fx = -14 + gx * 5.2, fz = -15.5 - gz * 4.8;
-      const bed = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 3.8), paddySoil);
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.16, 3.9), paddySoil);
       bed.position.set(fx, 0.07, fz); bed.receiveShadow = true; scene.add(bed);
       for (let rr = -1; rr <= 1; rr++) {
-        const ridge = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.36, 0.88), paddyGold);
-        ridge.position.set(fx, 0.28, fz + rr * 1.1); ridge.castShadow = true; ridge.receiveShadow = true; scene.add(ridge);
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.38, 0.92), paddyGold);
+        ridge.position.set(fx, 0.28, fz + rr * 1.12); ridge.castShadow = true; ridge.receiveShadow = true; scene.add(ridge);
       }
     }
   }
 
-  // Rolling distant Cardamom Hills
-  const hillMat = new THREE.MeshStandardMaterial({ color: '#397822', roughness: 0.96 });
+  // Rolling lush vibrant distant Cardamom Hills
+  const hillMat = new THREE.MeshStandardMaterial({ color: '#4cb030', roughness: 0.94 });
   for (let i = -5; i <= 5; i++) {
     const h = new THREE.Mesh(new THREE.SphereGeometry(9 + (Math.abs(i) % 3) * 3, 14, 10), hillMat);
     h.scale.set(1.7, 0.52, 1.0); h.position.set(i * 15, -1.2, -32 - (Math.abs(i) % 2) * 4);
@@ -385,7 +513,7 @@
   const smokeMat = new THREE.MeshBasicMaterial({ color: '#f2eee6', transparent: true, opacity: 0.55 });
   for (let i = 0; i < 6; i++) {
     const sp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), smokeMat.clone());
-    sp.position.set(-3.85, 2.2 + i * 0.65, -6.55); scene.add(sp);
+    sp.position.set(-1.85, 2.2 + i * 0.65, -6.55); scene.add(sp);
     smokePuffs.push({ m: sp, p: i / 6 });
   }
 
@@ -442,37 +570,69 @@
     }
   }
 
-  // Farmstead Landmarks
-  loadGlb('khmer_barn').then(m => { if (!m) return; const b = m.clone(); b.position.set(-10.2, 0, -5.8); b.scale.setScalar(1.22); makeClickable(b, { type: 'barn' }); scene.add(b); triggerPop(b); });
-  loadGlb('market_stall').then(m => { if (!m) return; const b = m.clone(); b.position.set(5.5, 0, 5.9); b.scale.setScalar(1.18); makeClickable(b, { type: 'market' }); scene.add(b); triggerPop(b); });
-  loadGlb('quest_board').then(m => { if (!m) return; const b = m.clone(); b.position.set(-1.5, 0, 5.2); b.scale.setScalar(1.05); makeClickable(b, { type: 'quest' }); scene.add(b); triggerPop(b); });
-  loadGlb('delivery_tuktuk').then(m => { if (!m) return; tuktukGroup = m.clone(); tuktukGroup.position.set(-3.2, 0, 7.6); tuktukGroup.rotation.y = Math.PI / 2; tuktukGroup.scale.setScalar(1.05); makeClickable(tuktukGroup, { type: 'order' }); scene.add(tuktukGroup); triggerPop(tuktukGroup); });
+  // Make sure no leftover harsh white glare on village buildings or wooden planks
+  loadGlb('khmer_barn').then(m => { if (!m) return; const b = m.clone(); b.position.set(-10.2, 0, -5.8); b.scale.setScalar(1.22); addContactShadow(b, 2.4); makeClickable(b, { type: 'barn' }); scene.add(b); triggerPop(b); });
+  loadGlb('market_stall').then(m => { if (!m) return; const b = m.clone(); b.position.set(5.5, 0, 5.6); b.scale.setScalar(1.18); addContactShadow(b, 1.8); makeClickable(b, { type: 'market' }); scene.add(b); triggerPop(b); });
+  loadGlb('quest_board').then(m => { if (!m) return; const b = m.clone(); b.position.set(-1.5, 0, 5.2); b.scale.setScalar(1.05); addContactShadow(b, 1.2); makeClickable(b, { type: 'quest' }); scene.add(b); triggerPop(b); });
+  loadGlb('delivery_tuktuk').then(m => { if (!m) return; tuktukGroup = m.clone(); tuktukGroup.position.set(-3.2, 0, 7.2); tuktukGroup.rotation.y = Math.PI / 2; tuktukGroup.scale.setScalar(1.05); addContactShadow(tuktukGroup, 1.5); makeClickable(tuktukGroup, { type: 'order' }); scene.add(tuktukGroup); triggerPop(tuktukGroup); });
 
-  // 35 REAL Blender faceted flowering bushes (loaded after glbCache is initialized!)
+  // 35 Lush Hay Day flowering bushes — ALL safely on dry land (moved off river!)
   const bushSpots = [
     [-13.5,-6.5],[-12.8,-8.8],[-7.8,-10.2],[-4.2,-9.6],[0.5,-9.5],[3.4,-6.8],[3.8,-4.2],
     [11.2,-2.6],[11.5,1.8],[11.4,4.2],[15.6,-3.8],[15.8,-7.2],[20.5,-6.8],[24.5,-6.8],
-    [29.8,-2.8],[29.5,5.8],[24.2,5.6],[19.5,5.2],[16.8,5.8],[-14.2,1.2],[-15.2,-2.2],
-    [-16.2,4.8],[-11.5,5.8],[-9.5,5.4],[-4.2,5.4],[1.8,5.4],[3.6,5.8],[-16.8,0.8],
-    [-24.2,-2.8],[-23.5,3.5],[-18.0,-5.5],[8.5,-10.5],[2.5,-10.8],[17.2,10.6],[25.5,10.8]
+    [29.8,-2.8],[29.5,5.2],[24.2,5.0],[19.5,4.8],[16.8,5.2],[-14.2,1.2],[-15.2,-2.2],
+    [-16.2,4.8],[-11.5,5.4],[-9.5,5.2],[-4.2,5.2],[1.8,5.2],[3.6,5.2],[-16.8,0.8],
+    [-24.2,-2.8],[-23.5,3.5],[-18.0,-5.5],[8.5,-10.5],[2.5,-10.8],[17.2,8.7],[25.5,8.7]
   ];
   loadGlb('bush_cozy').then(m => {
     if (!m) return;
     for (let i = 0; i < bushSpots.length; i++) {
       const [bx, bz] = bushSpots[i];
       const b = m.clone();
-      const sc = 0.85 + (i % 3) * 0.25;
+      // Deepen foliage greens & pop blossom colors so bushes look juicy like Hay Day!
+      b.traverse(n => {
+        if (n.isMesh && n.material && n.material.color) {
+          n.material = n.material.clone();
+          const c = n.material.color;
+          if (c.g > c.r * 1.15 && c.g > c.b * 1.1) {
+            c.set(i % 2 === 0 ? '#2fa326' : '#43b82a');
+          } else {
+            c.set(['#ff5f96', '#ffd83b', '#ff8c42'][i % 3]);
+          }
+          n.material.roughness = 0.72;
+        }
+      });
+      const sc = 0.88 + (i % 3) * 0.22;
       b.position.set(bx, 0, bz); b.rotation.y = i * 1.1; b.scale.setScalar(sc);
-      addContactShadow(b, 0.85);
+      addContactShadow(b, 0.82);
       scene.add(b);
     }
   });
 
-  // NEW: East Kampong Village Houses & Well!
+  // Scatter cheerful colorful flower tufts across the meadow & around village homes!
+  const tuftCols = ['#ff5fa2', '#ffe03b', '#ff8847', '#ffffff', '#b88aff'];
+  const stemM = new THREE.MeshStandardMaterial({ color: '#2b9124', roughness: 0.8 });
+  for (let i = 0; i < 28; i++) {
+    const fx = -16 + Math.random() * 46, fz = -9.5 + Math.random() * 14.5;
+    if (fx > -8.6 && fx < 1.2 && fz > -2.5 && fz < 4.5) continue; // keep crop plots clean
+    if (fx > 3.8 && fx < 10.9 && fz > -4.2 && fz < 4.2) continue; // keep pasture clean
+    const fg = new THREE.Group(); fg.position.set(fx, 0, fz);
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1, off = 0.22;
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.28, 5), stemM);
+      st.position.set(Math.cos(a) * off, 0.14, Math.sin(a) * off); fg.add(st);
+      const bl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 6), new THREE.MeshStandardMaterial({ color: tuftCols[(i + k) % tuftCols.length], roughness: 0.6 }));
+      bl.position.set(Math.cos(a) * off, 0.30, Math.sin(a) * off); fg.add(bl);
+    }
+    scene.add(fg);
+  }
+
+  // East Kampong Village Houses & Well — ALL safely on dry sunlit courtyard! (fixed floating river house!)
   loadGlb('village_house_cozy').then(m => {
     if (!m) return;
-    [[17.5, -5.5, 0.08], [26.8, -5.2, -0.18], [28.5, 2.2, -1.4], [19.2, 12.2, 3.0]].forEach(([x, z, ry]) => {
-      const h = m.clone(); h.position.set(x, 0, z); h.rotation.y = ry; h.scale.setScalar(1.22);
+    [[17.5, -5.2, 0.08], [26.8, -5.0, -0.18], [28.5, 2.0, -1.4], [22.4, -7.8, 0.02]].forEach(([x, z, ry]) => {
+      const h = m.clone(); h.position.set(x, 0, z); h.rotation.y = ry; h.scale.setScalar(1.18);
+      addContactShadow(h, 2.2);
       scene.add(h);
     });
   });
@@ -503,11 +663,20 @@
   loadGlb('sugar_palm_cozy').then(m => {
     if (!m) return;
     const spots = [
-      [-16.5,-9.5],[-22,-7.5],[-26,-3],[-27,4],[-24,10],[-18,11],
-      [-28,-12],[-19,-17],[-6,-24],[8,-24],[20,-20],[32,-12],[34,-2],[35,6],[33,12],[14,-11]
+      [-16.5,-9.5],[-22,-7.5],[-26,-3],[-27,4],[-24,8.6],[-18,8.6],
+      [-28,-12],[-19,-17],[-6,-24],[8,-24],[20,-20],[32,-12],[34,-2],[35,6],[33,8.2],[14,-11]
     ];
     for (const [x, z] of spots) {
-      const p = m.clone(); p.position.set(x, 0, z); p.rotation.y = Math.random() * 6.28; p.scale.setScalar(1.0 + Math.random() * 0.5);
+      const p = m.clone();
+      p.traverse(n => {
+        if (n.isMesh && n.material && n.material.color) {
+          n.material = n.material.clone();
+          const c = n.material.color;
+          if (c.g > c.r * 1.15 && c.g > c.b * 1.15) c.set('#38a828');
+        }
+      });
+      p.position.set(x, 0, z); p.rotation.y = Math.random() * 6.28; p.scale.setScalar(1.0 + Math.random() * 0.45);
+      addContactShadow(p, 1.1);
       scene.add(p);
     }
   });
@@ -558,10 +727,10 @@
         const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
         const soil = new THREE.Mesh(
           new THREE.BoxGeometry(1.28, 0.14, 1.28),
-          new THREE.MeshStandardMaterial({ map: soilDiff, normalMap: soilNor, normalScale: new THREE.Vector2(0.85, 0.85), color: '#8a5d32', roughness: 0.92 })
+          new THREE.MeshStandardMaterial({ map: tilledTex, color: '#ffffff', roughness: 0.90 })
         );
         soil.position.y = 0.06; soil.receiveShadow = true; soil.castShadow = true; g.add(soil);
-        const rim = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 1.36), new THREE.MeshStandardMaterial({ color: '#4c2c12', roughness: 0.96 }));
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.09, 1.38), new THREE.MeshStandardMaterial({ color: '#c48d4a', roughness: 0.88 }));
         rim.position.y = 0.02; rim.receiveShadow = true; g.add(rim);
         makeClickable(g, { type: 'plot', id: p.id }); scene.add(g);
         plotGroups.set(p.id, { group: g, soil, cropNode: null, cropId: null }); triggerPop(g);
@@ -578,7 +747,7 @@
         const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 24), new THREE.MeshBasicMaterial({ color: '#ffe04d', transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
         halo.rotation.x = -Math.PI / 2; halo.position.y = 0.15; entry.group.add(halo); entry.halo = halo;
       }
-      entry.soil.material.color.set(farm.weather === 'rainy' || p.crop ? '#4a2e16' : '#8a5d32');
+      entry.soil.material.color.set(farm.weather === 'rainy' || p.crop ? '#c8a888' : '#ffffff');
     }
 
     for (const mc of farm.machines) {
@@ -1087,9 +1256,14 @@
       updateCamera();
     }
 
-    // Dynamic bright Hay Day weather atmosphere blending!
+    // Dynamic bright Hay Day weather atmosphere blending (ALWAYS vibrant, never muddy!)
     const w = (farm && farm.weather) || 'sunny';
-    const skyTargets = { sunny: ['#6ec9f7', '#b5e6ba', '#fff4d1', 1.28, 0.62], cloudy: ['#9dc0d4', '#bad1bd', '#f0f2e6', 0.94, 0.66], sunset: ['#f09b62', '#d49d72', '#ffb668', 1.05, 0.48], rainy: ['#6c8999', '#7d968a', '#cadce3', 0.72, 0.56] };
+    const skyTargets = {
+      sunny:  ['#5cbdff', '#b8e0be', '#ffefc0', 1.18, 0.48],
+      cloudy: ['#82c3eb', '#bedec8', '#fff0d4', 1.02, 0.56],
+      sunset: ['#f29852', '#dfa876', '#ffbc6b', 1.08, 0.44],
+      rainy:  ['#6193b2', '#8db3ad', '#d2e4eb', 0.84, 0.52]
+    };
     const st = skyTargets[w] || skyTargets.sunny;
     scene.background.lerp(new THREE.Color(st[0]), dt * 1.2);
     scene.fog.color.lerp(new THREE.Color(st[1]), dt * 1.2);
@@ -1112,7 +1286,7 @@
     clouds.forEach(c => { c.position.x += dt * 0.9; if (c.position.x > 65) c.position.x = -65; });
     birds.forEach(b => { b.a += b.spd * dt; b.m.position.set(Math.cos(b.a) * b.r, b.h + Math.sin(tSec * 2 + b.a) * 0.4, Math.sin(b.a) * b.r * 0.7); b.m.rotation.y = -b.a; b.m.rotation.z = Math.sin(tSec * 7 + b.a) * 0.25; });
     if (boatGroup) { boatGroup.position.y = 0.05 + Math.sin(tSec * 1.5) * 0.06; boatGroup.position.x = 2.5 + Math.sin(tSec * 0.25) * 4.5; }
-    smokePuffs.forEach(sp => { sp.p = (sp.p + dt * 0.28) % 1; sp.m.position.set(-3.85 + Math.sin(tSec + sp.p * 6) * 0.22, 2.1 + sp.p * 3.2, -6.55); sp.m.scale.setScalar(0.5 + sp.p * 1.15); sp.m.material.opacity = (1 - sp.p) * 0.45; });
+    smokePuffs.forEach(sp => { sp.p = (sp.p + dt * 0.28) % 1; sp.m.position.set(-1.85 + Math.sin(tSec + sp.p * 6) * 0.22, 2.1 + sp.p * 3.2, -6.55); sp.m.scale.setScalar(0.5 + sp.p * 1.15); sp.m.material.opacity = (1 - sp.p) * 0.45; });
     if (windmillSails) windmillSails.rotation.y += dt * (w === 'rainy' ? 2.6 : 1.65);
 
     // Animate custom GLSL water shader, butterflies, water ripples, golden pollen!
@@ -1232,7 +1406,7 @@
         }
       }
       projectLabel(-1.5, 2.55, 5.2, '📜 Quests', '');
-      projectLabel(5.5, 2.65, 5.9, '🏪 Market', '');
+      projectLabel(5.5, 2.65, 5.6, '🏪 Market', '');
       projectLabel(22.5, 2.4, -0.8, 'Kampong Village', 'zone-tag');
       projectLabel(-20.0, 2.0, 0.5, 'Lotus Pond', 'zone-tag');
       projectLabel(-3.5, 2.2, -16.0, 'Golden Rice Fields', 'zone-tag');

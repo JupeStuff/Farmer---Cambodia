@@ -150,10 +150,10 @@ function makeInitialFarm() {
     },
     plots,
     machines: [
-      { id: 'rice_mill',       type: 'rice_mill',       name: 'Rice Mill',               x: -7.8, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] },
-      { id: 'sugar_boiler',    type: 'sugar_boiler',    name: 'Sugar Palm Boiler',       x: -4.2, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] },
-      { id: 'village_kitchen', type: 'village_kitchen', name: 'Village Kitchen',         x: -0.6, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] },
-      { id: 'bamboo_workshop', type: 'bamboo_workshop', name: 'Bamboo Weaving Workshop', x:  3.0, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] }
+      { id: 'rice_mill',       type: 'rice_mill',       name: 'Rice Mill',               x: -5.8, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] },
+      { id: 'sugar_boiler',    type: 'sugar_boiler',    name: 'Sugar Palm Boiler',       x: -2.2, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] },
+      { id: 'village_kitchen', type: 'village_kitchen', name: 'Village Kitchen',         x:  1.4, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] },
+      { id: 'bamboo_workshop', type: 'bamboo_workshop', name: 'Bamboo Weaving Workshop', x:  4.9, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] }
     ],
     animals: [
       { id: 'buf1', type: 'water_buffalo',  x: 5.8, z: -2.2, fed: true,  readyAt: now - 1000 },
