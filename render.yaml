@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: kampong-harvest-jupe-studio
+    name: kampong-day-jupe-studio
     runtime: node
     plan: free
     buildCommand: npm install
@@ -9,5 +9,5 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: WORLD_SAVE_PATH
-        value: /tmp/world-save.json
+      - key: ROOM_SAVE_PATH
+        value: /tmp/kampong-day-rooms.json

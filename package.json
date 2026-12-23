@@ -1,24 +1,16 @@
 {
-  "name": "kampong-harvest",
-  "version": "2.0.0",
-  "description": "Kampong Harvest — Cambodian 3D Farming Simulator with Blender 5.3 Assets & Always-On Multiplayer (JUPE STUDIO)",
+  "name": "kampong-day",
+  "version": "1.0.0",
+  "description": "Kampong Day — Brand-new Hay Day-style multiplayer Cambodian farming game by JUPE STUDIO (Blender 5.3 + Figma)",
   "main": "server/server.js",
   "scripts": {
-    "start": "node server/server.js",
-    "dev": "node server/server.js",
-    "android:sync": "npx cap sync android",
-    "ios:setup": "npm install @capacitor/ios && npx cap add ios && npx cap sync ios"
+    "start": "node server/server.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
-    "@capacitor/android": "^9.2.0",
-    "@capacitor/cli": "^9.2.0",
-    "@capacitor/core": "^9.2.0",
-    "@capacitor/ios": "^9.2.0",
     "express": "^5.1.0",
-    "three": "0.128.0",
     "ws": "^8.18.0"
   }
 }

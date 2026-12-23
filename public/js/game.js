@@ -1,0 +1,1128 @@
+(function () {
+  const S = window.KD_SOUND;
+  const qs = new URLSearchParams(location.search);
+  let roomCode = (qs.get('room') || localStorage.getItem('kd_room') || 'KAMPONG').toUpperCase();
+  let playerName = localStorage.getItem('kd_name') || 'Khmer Farmer';
+
+  let settings = { volume: 0.8, sfx: true, ambience: true, quality: 'high' };
+  try { Object.assign(settings, JSON.parse(localStorage.getItem('kd_settings') || '{}')); } catch {}
+  function saveSettings() {
+    try { localStorage.setItem('kd_settings', JSON.stringify(settings)); } catch {}
+    if (S) S.configure(settings);
+    applyQuality();
+  }
+
+  let myId = null, ws = null, farm = null, crops = {}, goods = {}, allItems = {}, players = [];
+  let selectedSeed = 'rice', activeModal = null, shopTab = 'seeds', activeNpcId = null;
+  let introActive = true, titleActive = true, flyAngle = 0;
+  let chatPopups = new Map();
+
+  // Smart Village NPC Definitions (crisp friendly text — NO speaking/voice audio!)
+  const NPCS = [
+    {
+      id: 'mira', name: 'Bopha', role: 'Lotus Florist', icon: '🪷', color: '#d96b8c',
+      homeX: 16.0, homeZ: 1.5, shortcut: 'shop', shortcutLabel: '🛒 Open Shop',
+      lines: {
+        morning: 'Good morning! The lotus blossoms smell wonderful today.',
+        rain:    'Monsoon rain helps every crop grow 35% faster!',
+        evening: 'Golden sunset is here — the village lanterns are glowing!',
+        greet:   'Hello friend! How is your farm blooming today?',
+        tip:     'Try growing Sacred Lotus & Sugar Cane for high Riel profit!'
+      }
+    },
+    {
+      id: 'rowan', name: 'Sokha', role: 'Market Master', icon: '🌾', color: '#b8322a',
+      homeX: 7.4, homeZ: 5.5, shortcut: 'market', shortcutLabel: '🏪 Open Market',
+      lines: {
+        morning: 'Welcome! Jasmine Rice fetches a great price at Kampong Market.',
+        rain:    'Step under the market awning while the rain waters your crops!',
+        evening: 'List spare harvest in the stall so friends can buy anytime!',
+        greet:   'Thank you for visiting! Got fresh harvest to trade?',
+        tip:     'Bake Flour into Num Ansom cakes at the oven for huge profit!'
+      }
+    },
+    {
+      id: 'tessa', name: 'Dara', role: 'Livestock Caretaker', icon: '🐄', color: '#c97b36',
+      homeX: 11.2, homeZ: -0.5, shortcut: 'barn', shortcutLabel: '🏚️ Open Barn',
+      lines: {
+        morning: 'Our cows and hens look super happy in the sunlit pasture!',
+        rain:    'The rain keeps the pasture grass fresh and lush!',
+        evening: 'Evening is calm — remember to collect Milk & Eggs!',
+        greet:   'Hello! Adopt more cows & hens from the Shop to earn faster.',
+        tip:     'Tap glowing Egg & Milk bubbles right above the animals to collect!'
+      }
+    },
+    {
+      id: 'finn', name: 'Rith', role: 'Village Elder', icon: '🎣', color: '#3c6e91',
+      homeX: -6.5, homeZ: 10.6, shortcut: 'orders', shortcutLabel: '🚚 Delivery Orders',
+      lines: {
+        morning: 'The Mekong River is calm and shimmering this morning.',
+        rain:    'Monsoon rain brings life to the whole Cambodian valley!',
+        evening: 'Fireflies dance along the bridge when the sun dips low.',
+        greet:   'Warm greetings! Enjoy the village and invite your friends!',
+        tip:     'Fulfill Delivery Tuk-Tuk Orders for big bonus Riel & XP!'
+      }
+    }
+  ];
+
+  function toast(msg) {
+    const el = document.createElement('div');
+    el.className = 'toast'; el.textContent = msg;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 3100);
+  }
+
+  function spawnFloat(worldX, worldZ, text, yOffset = 1.6) {
+    const v = new THREE.Vector3(worldX, yOffset, worldZ).project(camera);
+    const sx = (v.x * 0.5 + 0.5) * innerWidth;
+    const sy = (-v.y * 0.5 + 0.5) * innerHeight;
+    const el = document.createElement('div');
+    el.className = 'float-pop';
+    el.style.left = sx + 'px'; el.style.top = sy + 'px';
+    el.textContent = text;
+    document.getElementById('floatLayer').appendChild(el);
+    setTimeout(() => el.remove(), 1350);
+  }
+
+  // --- THREE.JS EXPANDED 220x220 HAY DAY DIORAMA ---
+  const canvas = document.getElementById('gameCanvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.78;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#66bde8');
+  scene.fog = new THREE.Fog('#8cd495', 62, 145);
+
+  const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 220);
+  let camTarget = new THREE.Vector3(-0.8, 0, -0.4);
+  let camZoom = 38;
+  function updateCamera() {
+    const elev = camZoom * 0.70;
+    const back = camZoom * 0.88;
+    camera.position.set(camTarget.x - back * 0.14, elev, camTarget.z + back);
+    camera.lookAt(camTarget);
+  }
+  updateCamera();
+
+  const hemi = new THREE.HemisphereLight('#d6f2ff', '#4b8228', 0.45);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#fff0c4', 1.02);
+  sun.position.set(22, 34, 24);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -38; sun.shadow.camera.right = 38;
+  sun.shadow.camera.top = 34; sun.shadow.camera.bottom = -34;
+  sun.shadow.bias = -0.0005;
+  scene.add(sun);
+
+  function applyQuality() {
+    if (settings.quality === 'fast') {
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = false;
+    } else if (settings.quality === 'balanced') {
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+      renderer.shadowMap.enabled = true;
+    } else {
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+    }
+  }
+  applyQuality();
+
+  // Real Poly Haven PBR ground textures (rich organic micro-detail!)
+  const tLoader = new THREE.TextureLoader();
+  function pbrTex(url, rx, ry, isColor = true) {
+    const t = tLoader.load(url);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    if (isColor && t.encoding !== undefined) t.encoding = THREE.sRGBEncoding;
+    return t;
+  }
+  const grassDiff = pbrTex('assets/textures/grass_diff.jpg', 32, 32, true);
+  const grassNor  = pbrTex('assets/textures/grass_nor.jpg', 32, 32, false);
+  const mudDiff   = pbrTex('assets/textures/mud_diff.jpg', 18, 2, true);
+  const mudNor    = pbrTex('assets/textures/mud_nor.jpg', 18, 2, false);
+  const soilDiff  = pbrTex('assets/textures/soil_diff.jpg', 1, 1, true);
+  const soilNor   = pbrTex('assets/textures/soil_nor.jpg', 1, 1, false);
+
+  // Soft circular glow sprite for fireflies, smoke & rain
+  const dotCanvas = document.createElement('canvas'); dotCanvas.width = 64; dotCanvas.height = 64;
+  const dctx = dotCanvas.getContext('2d');
+  const dg = dctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+  dg.addColorStop(0, 'rgba(255,255,255,1)'); dg.addColorStop(0.4, 'rgba(255,250,220,0.7)'); dg.addColorStop(1, 'rgba(255,255,255,0)');
+  dctx.fillStyle = dg; dctx.fillRect(0, 0, 64, 64);
+  const softDot = new THREE.CanvasTexture(dotCanvas);
+
+  // HUGE 220x220 Expanded Cambodian Valley!
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(220, 220),
+    new THREE.MeshStandardMaterial({ map: grassDiff, normalMap: grassNor, normalScale: new THREE.Vector2(0.55, 0.55), color: '#6ea844', roughness: 0.94 })
+  );
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Seamless lush PBR meadow across the entire 220x220 valley (no flat border rectangle!)
+  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(18, 14), new THREE.MeshStandardMaterial({ color: '#c4af8a', roughness: 0.92 }));
+  plaza.rotation.x = -Math.PI / 2; plaza.position.set(22.5, 0.02, -1.0); plaza.receiveShadow = true; scene.add(plaza);
+
+  // Main E-W dirt delivery road connecting West Orchard -> Farmstead -> Kampong Village
+  const road = new THREE.Mesh(
+    new THREE.PlaneGeometry(110, 2.8),
+    new THREE.MeshStandardMaterial({ map: mudDiff, normalMap: mudNor, normalScale: new THREE.Vector2(0.75, 0.75), color: '#c49664', roughness: 0.96 })
+  );
+  road.rotation.x = -Math.PI / 2; road.position.set(2, 0.025, 7.6); road.receiveShadow = true; scene.add(road);
+
+  // North scenic cross-road to Golden Rice Terraces
+  const roadN = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 18), new THREE.MeshStandardMaterial({ map: mudDiff, color: '#be915e', roughness: 0.96 }));
+  roadN.rotation.x = -Math.PI / 2; roadN.position.set(13.0, 0.022, -2.0); roadN.receiveShadow = true; scene.add(roadN);
+
+  // Custom GLSL Animated Water Shader (rippling waves, sun shimmer, shoreline foam!)
+  const waterUniforms = {
+    uTime: { value: 0 },
+    uShallow: { value: new THREE.Color('#2fb5e6') },
+    uDeep: { value: new THREE.Color('#1373b0') },
+    uSun: { value: new THREE.Color('#fff2b8') }
+  };
+  const riverMat = new THREE.ShaderMaterial({
+    uniforms: waterUniforms,
+    vertexShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vWave;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float w = sin(p.x * 0.45 + uTime * 1.6) * cos(p.y * 0.55 - uTime * 1.2) * 0.08;
+        p.z += w;
+        vWave = w;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uShallow, uDeep, uSun;
+      varying vec2 vUv;
+      varying float vWave;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){
+        vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(hash(i), hash(i+vec2(1.,0.)), f.x), mix(hash(i+vec2(0.,1.)), hash(i+vec2(1.,1.)), f.x), f.y);
+      }
+      void main() {
+        vec2 uv = vUv * vec2(26.0, 5.0);
+        float r1 = noise(uv + vec2(uTime * 0.45, uTime * 0.15));
+        float r2 = noise(uv * 2.1 - vec2(uTime * 0.32, -uTime * 0.25));
+        float rip = (r1 + r2) * 0.5;
+        float shoreFoam = smoothstep(0.84, 0.99, vUv.y) * smoothstep(0.35, 0.75, rip);
+        float glint = pow(max(0.0, rip), 5.0) * 0.65;
+        vec3 col = mix(uDeep, uShallow, clamp(0.32 + rip * 0.55 + vWave * 2.0, 0.0, 1.0));
+        col += uSun * glint;
+        col = mix(col, vec3(0.96, 0.99, 1.0), shoreFoam * 0.72);
+        gl_FragColor = vec4(col, 1.0);
+      }`
+  });
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(220, 18, 64, 10), riverMat);
+  river.rotation.x = -Math.PI / 2; river.position.set(0, 0.04, 18.4); scene.add(river);
+
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(5.8, 32), riverMat);
+  pond.rotation.x = -Math.PI / 2; pond.position.set(-20.0, 0.045, 0.5); scene.add(pond);
+
+  // --- LUSH HAY DAY PROPS (Makes the WHOLE map vibrant & bursting with life!) ---
+  // Cobblestone stepping stones connecting Farmstead -> Market -> Village -> Bridge!
+  const cobbleMat = new THREE.MeshStandardMaterial({ color: '#d8c8a8', roughness: 0.88 });
+  const stonePaths = [
+    [-6.5, 4.0], [-4.5, 4.5], [-2.5, 4.8], [0.5, 4.8], [2.8, 5.2], [4.5, 5.8],
+    [9.8, 5.2], [12.0, 3.8], [13.5, 1.8], [15.0, 0.2], [17.8, -0.4], [20.2, -0.6],
+    [-6.5, 6.2], [-6.5, 8.2], [-6.5, 9.6]
+  ];
+  for (const [sx, sz] of stonePaths) {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.08, 7), cobbleMat);
+    st.position.set(sx, 0.04, sz); st.rotation.y = Math.random() * 3.14; st.receiveShadow = true; scene.add(st);
+  }
+
+  // Hay bales, wooden barrels, mossy boulders & colorful flower beds!
+  const hayMat = new THREE.MeshStandardMaterial({ color: '#e6be3a', roughness: 0.88 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#8a857a', roughness: 0.86 });
+  const bushMatA = new THREE.MeshStandardMaterial({ color: '#2b8a28', roughness: 0.78 });
+  const bushMatB = new THREE.MeshStandardMaterial({ color: '#45ab2e', roughness: 0.75 });
+  const flCols = ['#ff5fa2', '#ffd83b', '#ff7b47', '#b678ff', '#ffffff'];
+
+  [[-12.6, -2.5], [-12.2, -1.2], [-11.5, -2.0], [11.6, -4.8], [12.6, -4.2], [-8.8, -9.2]].forEach(([hx, hz], i) => {
+    const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.82, 12), hayMat);
+    bale.rotation.z = Math.PI / 2; bale.rotation.y = i * 0.6;
+    bale.position.set(hx, 0.45, hz); bale.castShadow = true; bale.receiveShadow = true; scene.add(bale);
+  });
+  [[-14.5, 4.5], [-13.2, 6.2], [11.5, 5.2], [14.2, -8.5], [-23.5, 5.2], [29.8, -6.8], [31.5, 0.5]].forEach(([rx, rz]) => {
+    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.72 + Math.random() * 0.45, 1), rockMat);
+    rk.scale.set(1.25, 0.62, 1.0); rk.position.set(rx, 0.25, rz); rk.castShadow = true; rk.receiveShadow = true; scene.add(rk);
+  });
+
+  // 42 lush flowering bushes & garden patches scattered around farm & village!
+  const bushSpots = [
+    [-13.5,-6.5],[-12.8,-8.8],[-7.8,-10.2],[-4.2,-9.6],[0.5,-9.5],[3.4,-6.8],[3.8,-4.2],
+    [11.2,-2.6],[11.5,1.8],[11.4,4.2],[15.6,-3.8],[15.8,-7.2],[20.5,-6.8],[24.5,-6.8],
+    [29.8,-2.8],[29.5,5.8],[24.2,5.6],[19.5,5.2],[16.8,5.8],[-14.2,1.2],[-15.2,-2.2],
+    [-16.2,4.8],[-11.5,5.8],[-9.5,5.4],[-4.2,5.4],[1.8,5.4],[3.6,5.8],[-16.8,0.8],
+    [-24.2,-2.8],[-23.5,3.5],[-18.0,-5.5],[8.5,-10.5],[2.5,-10.8],[17.2,10.6],[25.5,10.8]
+  ];
+  for (let i = 0; i < bushSpots.length; i++) {
+    const [bx, bz] = bushSpots[i];
+    const bg = new THREE.Group(); bg.position.set(bx, 0, bz);
+    const sc = 0.72 + (i % 3) * 0.22;
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.68 * sc, 10, 8), i % 2 === 0 ? bushMatA : bushMatB);
+    b1.scale.set(1.2, 0.78, 1.0); b1.position.y = 0.42 * sc; b1.castShadow = true; bg.add(b1);
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.45 * sc, 8, 6), i % 2 === 0 ? bushMatB : bushMatA);
+    b2.position.set(0.42 * sc, 0.32 * sc, 0.2 * sc); b2.castShadow = true; bg.add(b2);
+    if (i % 2 === 0) {
+      for (let f = 0; f < 4; f++) {
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), new THREE.MeshBasicMaterial({ color: flCols[(i + f) % flCols.length] }));
+        fl.position.set((Math.random() - 0.5) * 0.85 * sc, 0.65 * sc, (Math.random() - 0.5) * 0.65 * sc);
+        bg.add(fl);
+      }
+    }
+    scene.add(bg);
+  }
+
+  // Shoreline cattail reeds along the Mekong River
+  const reedMat = new THREE.MeshStandardMaterial({ color: '#457a29', roughness: 0.9 });
+  const reedTop = new THREE.MeshStandardMaterial({ color: '#5c381c', roughness: 0.95 });
+  for (let i = -32; i <= 32; i += 2.2) {
+    if (i > -9.2 && i < -3.8) continue; // bridge opening
+    const rz = 9.8 + Math.random() * 0.8;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.2 + Math.random() * 0.5, 5), reedMat);
+    stem.position.set(i + (Math.random() - 0.5), 0.55, rz); stem.rotation.z = (Math.random() - 0.5) * 0.25; scene.add(stem);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.28, 6), reedTop);
+    tip.position.set(stem.position.x, stem.position.y + 0.55, rz); scene.add(tip);
+  }
+
+  // Fluttering Colorful Butterflies + Buzzing Bees + Floating Golden Sun Motes + Water Ripples!
+  const butterflies = [];
+  for (let i = 0; i < 12; i++) {
+    const bf = new THREE.Group();
+    const wingCol = ['#ffcf3b', '#ff6ea8', '#5ec8ff', '#ffffff'][i % 4];
+    const wm = new THREE.MeshBasicMaterial({ color: wingCol, side: THREE.DoubleSide });
+    const wl = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.16), wm); wl.position.x = -0.12; bf.add(wl);
+    const wr = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.16), wm); wr.position.x =  0.12; bf.add(wr);
+    const cx = -16 + Math.random() * 44, cz = -8 + Math.random() * 14;
+    bf.position.set(cx, 1.2, cz); scene.add(bf);
+    butterflies.push({ g: bf, wl, wr, cx, cz, r: 1.5 + Math.random() * 2.5, a: Math.random() * 6.28, spd: 0.7 + Math.random() * 0.6 });
+  }
+  const rippleRings = [];
+  for (let i = 0; i < 4; i++) {
+    const rg = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.78, 24), new THREE.MeshBasicMaterial({ color: '#e8f9ff', transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+    rg.rotation.x = -Math.PI / 2; rg.position.set(i < 2 ? -20 : 2.5, 0.08, i < 2 ? 0.5 : 15.6); scene.add(rg);
+    rippleRings.push({ m: rg, p: i * 0.25 });
+  }
+  const pollenPos = new Float32Array(90 * 3);
+  for (let i = 0; i < 90; i++) { pollenPos[i*3] = (Math.random()-0.5)*64; pollenPos[i*3+1] = 0.8+Math.random()*6.5; pollenPos[i*3+2] = (Math.random()-0.5)*36; }
+  const pollenGeo = new THREE.BufferGeometry(); pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenPos, 3));
+  const pollenPts = new THREE.Points(pollenGeo, new THREE.PointsMaterial({ color: '#fff2a6', map: softDot, size: 0.34, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  scene.add(pollenPts);
+
+  // Scenic North Golden Rice Terrace Fields (textured golden furrows with lush berms!)
+  const paddySoil = new THREE.MeshStandardMaterial({ map: soilDiff, normalMap: soilNor, normalScale: new THREE.Vector2(0.7, 0.7), color: '#664322', roughness: 0.94 });
+  const paddyGold = new THREE.MeshStandardMaterial({ map: grassDiff, normalMap: grassNor, normalScale: new THREE.Vector2(0.85, 0.85), color: '#dbb32c', roughness: 0.84 });
+  for (let gx = 0; gx < 5; gx++) {
+    for (let gz = 0; gz < 2; gz++) {
+      const fx = -14 + gx * 5.2, fz = -15.5 - gz * 4.8;
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 3.8), paddySoil);
+      bed.position.set(fx, 0.07, fz); bed.receiveShadow = true; scene.add(bed);
+      for (let rr = -1; rr <= 1; rr++) {
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.36, 0.88), paddyGold);
+        ridge.position.set(fx, 0.28, fz + rr * 1.1); ridge.castShadow = true; ridge.receiveShadow = true; scene.add(ridge);
+      }
+    }
+  }
+
+  // Rolling distant Cardamom Hills
+  const hillMat = new THREE.MeshStandardMaterial({ color: '#397822', roughness: 0.96 });
+  for (let i = -5; i <= 5; i++) {
+    const h = new THREE.Mesh(new THREE.SphereGeometry(9 + (Math.abs(i) % 3) * 3, 14, 10), hillMat);
+    h.scale.set(1.7, 0.52, 1.0); h.position.set(i * 15, -1.2, -32 - (Math.abs(i) % 2) * 4);
+    scene.add(h);
+  }
+
+  // Fluffy drifting cartoon clouds high above
+  const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72 });
+  const clouds = [];
+  for (let i = 0; i < 8; i++) {
+    const cg = new THREE.Group();
+    for (let j = 0; j < 3; j++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(2.2 + (j === 1 ? 0.9 : 0), 10, 8), cloudMat);
+      puff.scale.set(1.4, 0.5, 1.0); puff.position.set((j - 1) * 2.2, j === 1 ? 0.5 : 0, 0); cg.add(puff);
+    }
+    cg.position.set(-45 + i * 14, 19 + (i % 3) * 2.5, -18 + (i % 2) * 14);
+    scene.add(cg); clouds.push(cg);
+  }
+
+  // Circling tropical birds
+  const birds = [];
+  const birdMat = new THREE.MeshBasicMaterial({ color: '#2b241d' });
+  for (let i = 0; i < 7; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.24), birdMat);
+    scene.add(b);
+    birds.push({ m: b, r: 16 + i * 3.8, h: 11 + (i % 3) * 2.2, spd: 0.24 + (i % 3) * 0.06, a: i * 0.9 });
+  }
+
+  // Evening village lanterns & window lights
+  const lanternLights = [];
+  function addLantern(x, z) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 8), new THREE.MeshStandardMaterial({ color: '#4d2d14' }));
+    post.position.set(x, 1.1, z); post.castShadow = true; scene.add(post);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffe588' }));
+    bulb.position.set(x, 2.25, z); scene.add(bulb);
+    const pl = new THREE.PointLight('#ffbe55', 0.2, 9); pl.position.set(x, 2.2, z); scene.add(pl);
+    lanternLights.push(pl);
+  }
+  addLantern(14.5, 4.5); addLantern(22.5, 4.5); addLantern(30.0, 4.5);
+  addLantern(-4.5, 9.2); addLantern(-8.5, 9.2); addLantern(14.5, -6.5);
+
+  // Weather Rain, Fireflies & Bakery Chimney Smoke!
+  const rainCount = 700, rPos = new Float32Array(rainCount * 3);
+  for (let i = 0; i < rainCount; i++) { rPos[i*3] = (Math.random()-0.5)*70; rPos[i*3+1] = Math.random()*24; rPos[i*3+2] = (Math.random()-0.5)*50; }
+  const rGeo = new THREE.BufferGeometry(); rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+  const rainPts = new THREE.Points(rGeo, new THREE.PointsMaterial({ color: '#c4e8ff', map: softDot, size: 0.30, transparent: true, opacity: 0.78, depthWrite: false }));
+  rainPts.visible = false; scene.add(rainPts);
+
+  const ffCount = 65, fPos = new Float32Array(ffCount * 3);
+  for (let i = 0; i < ffCount; i++) { fPos[i*3] = (Math.random()-0.5)*58; fPos[i*3+1] = 0.6+Math.random()*2.5; fPos[i*3+2] = (Math.random()-0.5)*36; }
+  const fGeo = new THREE.BufferGeometry(); fGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
+  const fireflyPts = new THREE.Points(fGeo, new THREE.PointsMaterial({ color: '#ffe866', map: softDot, size: 0.55, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  scene.add(fireflyPts);
+
+  const smokePuffs = [];
+  const smokeMat = new THREE.MeshBasicMaterial({ color: '#f2eee6', transparent: true, opacity: 0.55 });
+  for (let i = 0; i < 6; i++) {
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), smokeMat.clone());
+    sp.position.set(-1.85, 2.2 + i * 0.65, -6.55); scene.add(sp);
+    smokePuffs.push({ m: sp, p: i / 6 });
+  }
+
+  // White cozy picket fence around the pasture
+  const fenceMat = new THREE.MeshStandardMaterial({ color: '#f8f2e4', roughness: 0.65 });
+  function addFence(x1, z1, x2, z2) {
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    const g = new THREE.Group();
+    g.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+    g.rotation.y = Math.atan2(x2 - x1, z2 - z1);
+    const posts = Math.max(2, Math.round(len / 1.15));
+    for (let i = 0; i <= posts; i++) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.14), fenceMat);
+      p.position.set(0, 0.36, -len / 2 + (i / posts) * len); p.castShadow = true; g.add(p);
+    }
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, len), fenceMat); r1.position.y = 0.52; g.add(r1);
+    const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, len), fenceMat); r2.position.y = 0.28; g.add(r2);
+    scene.add(g);
+  }
+  addFence(4.2, -3.9, 10.6, -3.9); addFence(4.2, -3.9, 4.2, 3.8);
+  addFence(10.6, -3.9, 10.6, 3.8); addFence(4.2, 3.8, 10.6, 3.8);
+
+  // --- GLB LOADER (ALL 16 BLENDER 5.3 MODELS!) ---
+  const loader = new THREE.GLTFLoader();
+  const glbCache = new Map();
+  function loadGlb(name) {
+    if (!glbCache.has(name)) {
+      glbCache.set(name, new Promise((res) => {
+        loader.load(`models/${name}.glb`, (g) => {
+          g.scene.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+          res(g.scene);
+        }, undefined, () => res(null));
+      }));
+    }
+    return glbCache.get(name);
+  }
+
+  const clickTargets = [];
+  function makeClickable(obj, meta) {
+    obj.traverse((n) => { n.userData.clickMeta = meta; });
+    clickTargets.push(obj);
+  }
+
+  const plotGroups = new Map(), machineGroups = new Map(), animalGroups = new Map(), decorGroups = new Map(), avatarGroups = new Map(), npcGroups = new Map();
+  let tuktukGroup = null, boatGroup = null, windmillSails = null;
+  let popAnims = [], sparkles = [];
+  function triggerPop(obj) { popAnims.push({ obj, t: 0, base: obj.scale.x || 1 }); }
+  function spawnSparkles(x, z, color = '#ffe066', count = 10) {
+    const geo = new THREE.SphereGeometry(0.12, 6, 6), mat = new THREE.MeshBasicMaterial({ color });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, 0.85, z);
+      const a = Math.random() * Math.PI * 2, spd = 1.6 + Math.random() * 2.4;
+      scene.add(m); sparkles.push({ m, vx: Math.cos(a) * spd, vy: 3.2 + Math.random() * 2.2, vz: Math.sin(a) * spd, life: 0.78 });
+    }
+  }
+
+  // Farmstead Landmarks
+  loadGlb('khmer_barn').then(m => { if (!m) return; const b = m.clone(); b.position.set(-10.2, 0, -5.8); b.scale.setScalar(1.22); makeClickable(b, { type: 'barn' }); scene.add(b); triggerPop(b); });
+  loadGlb('market_stall').then(m => { if (!m) return; const b = m.clone(); b.position.set(5.5, 0, 5.9); b.scale.setScalar(1.18); makeClickable(b, { type: 'market' }); scene.add(b); triggerPop(b); });
+  loadGlb('quest_board').then(m => { if (!m) return; const b = m.clone(); b.position.set(-1.5, 0, 5.2); b.scale.setScalar(1.05); makeClickable(b, { type: 'quest' }); scene.add(b); triggerPop(b); });
+  loadGlb('delivery_tuktuk').then(m => { if (!m) return; tuktukGroup = m.clone(); tuktukGroup.position.set(-3.2, 0, 7.6); tuktukGroup.rotation.y = Math.PI / 2; tuktukGroup.scale.setScalar(1.05); makeClickable(tuktukGroup, { type: 'order' }); scene.add(tuktukGroup); triggerPop(tuktukGroup); });
+
+  // NEW: East Kampong Village Houses & Well!
+  loadGlb('village_house_cozy').then(m => {
+    if (!m) return;
+    [[17.5, -5.5, 0.08], [26.8, -5.2, -0.18], [28.5, 2.2, -1.4], [19.2, 12.2, 3.0]].forEach(([x, z, ry]) => {
+      const h = m.clone(); h.position.set(x, 0, z); h.rotation.y = ry; h.scale.setScalar(1.22);
+      scene.add(h);
+    });
+  });
+  loadGlb('village_well_cozy').then(m => {
+    if (!m) return; const w = m.clone(); w.position.set(22.5, 0, -0.8); w.scale.setScalar(1.18); scene.add(w);
+  });
+
+  // NEW: River Bridge & Floating Sampan Boat!
+  loadGlb('wooden_bridge_cozy').then(m => {
+    if (!m) return; const br = m.clone(); br.position.set(-6.5, 0.05, 11.4); br.scale.setScalar(1.25); scene.add(br);
+  });
+  loadGlb('boat_sampan_cozy').then(m => {
+    if (!m) return; boatGroup = m.clone(); boatGroup.position.set(2.5, 0.05, 15.6); boatGroup.rotation.y = Math.PI / 2; boatGroup.scale.setScalar(1.25); scene.add(boatGroup);
+  });
+
+  // Lotus blooms floating on West Orchard Pond!
+  let cropMeshTemplates = {};
+  loadGlb('crop_lotus').then(m => {
+    cropMeshTemplates.lotus = m;
+    if (!m) return;
+    [[-18.2, 0.05, -0.8], [-21.5, 0.05, 1.4], [-19.4, 0.05, 2.2], [-22.1, 0.05, -1.2], [-20.0, 0.05, 0.5]].forEach(([x,y,z]) => {
+      const l = m.clone(); l.position.set(x,y,z); l.scale.setScalar(1.4 + Math.random()*0.5); l.rotation.y = Math.random()*6.28; scene.add(l);
+    });
+  });
+  loadGlb('crop_rice_bundle').then(m => { cropMeshTemplates.rice = m; });
+
+  // Lush palm grove framing the ENTIRE expanded valley!
+  loadGlb('sugar_palm_cozy').then(m => {
+    if (!m) return;
+    const spots = [
+      [-16.5,-9.5],[-22,-7.5],[-26,-3],[-27,4],[-24,10],[-18,11],
+      [-28,-12],[-19,-17],[-6,-24],[8,-24],[20,-20],[32,-12],[34,-2],[35,6],[33,12],[14,-11]
+    ];
+    for (const [x, z] of spots) {
+      const p = m.clone(); p.position.set(x, 0, z); p.rotation.y = Math.random() * 6.28; p.scale.setScalar(1.0 + Math.random() * 0.5);
+      scene.add(p);
+    }
+  });
+
+  // Spawn 4 Smart Wandering Village NPCs!
+  loadGlb('farmer_cozy').then(m => {
+    if (!m) return;
+    for (const n of NPCS) {
+      const g = new THREE.Group(); g.position.set(n.homeX, 0, n.homeZ);
+      const cl = m.clone(); cl.scale.setScalar(1.0);
+      cl.traverse((ch) => {
+        if (ch.isMesh && ch.material && ch.material.name === 'ShirtTeal') {
+          ch.material = ch.material.clone(); ch.material.color.set(n.color);
+        }
+      });
+      g.add(cl); makeClickable(g, { type: 'npc', id: n.id }); scene.add(g);
+      npcGroups.set(n.id, { group: g, def: n, tx: n.homeX, tz: n.homeZ, wait: Math.random() * 3 });
+    }
+  });
+
+  function makeCropVisual(cropId) {
+    const g = new THREE.Group();
+    if (cropId === 'lotus' && cropMeshTemplates.lotus) g.add(cropMeshTemplates.lotus.clone());
+    else if (cropMeshTemplates.rice) {
+      const r = cropMeshTemplates.rice.clone();
+      const tintMap = { rice: '#f8cb32', bean: '#68b847', corn: '#ffd83b', chili: '#e53935', sugar: '#55c27b' };
+      const col = new THREE.Color(tintMap[cropId] || '#f8cb32');
+      r.traverse(n => { if (n.isMesh && n.material && n.material.name === 'WheatGold') { n.material = n.material.clone(); n.material.color.copy(col); } });
+      g.add(r);
+    }
+    return g;
+  }
+
+  function syncSceneFromFarm() {
+    if (!farm) return;
+    for (const p of farm.plots) {
+      if (!plotGroups.has(p.id)) {
+        const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
+        const soil = new THREE.Mesh(
+          new THREE.BoxGeometry(1.28, 0.14, 1.28),
+          new THREE.MeshStandardMaterial({ map: soilDiff, normalMap: soilNor, normalScale: new THREE.Vector2(0.85, 0.85), color: '#8a5d32', roughness: 0.92 })
+        );
+        soil.position.y = 0.06; soil.receiveShadow = true; soil.castShadow = true; g.add(soil);
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 1.36), new THREE.MeshStandardMaterial({ color: '#4c2c12', roughness: 0.96 }));
+        rim.position.y = 0.02; rim.receiveShadow = true; g.add(rim);
+        makeClickable(g, { type: 'plot', id: p.id }); scene.add(g);
+        plotGroups.set(p.id, { group: g, soil, cropNode: null, cropId: null }); triggerPop(g);
+      }
+      const entry = plotGroups.get(p.id);
+      if (p.crop && entry.cropId !== p.crop) {
+        if (entry.cropNode) entry.group.remove(entry.cropNode);
+        entry.cropNode = makeCropVisual(p.crop); entry.cropNode.position.y = 0.12;
+        entry.group.add(entry.cropNode); entry.cropId = p.crop; triggerPop(entry.cropNode);
+      } else if (!p.crop && entry.cropNode) {
+        entry.group.remove(entry.cropNode); entry.cropNode = null; entry.cropId = null;
+      }
+      if (!entry.halo) {
+        const halo = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 24), new THREE.MeshBasicMaterial({ color: '#ffe04d', transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
+        halo.rotation.x = -Math.PI / 2; halo.position.y = 0.15; entry.group.add(halo); entry.halo = halo;
+      }
+      entry.soil.material.color.set(farm.weather === 'rainy' || p.crop ? '#4a2e16' : '#8a5d32');
+    }
+
+    for (const mc of farm.machines) {
+      if (!machineGroups.has(mc.id)) {
+        const g = new THREE.Group(); g.position.set(mc.x, 0, mc.z);
+        makeClickable(g, { type: 'machine', id: mc.id }); scene.add(g);
+        machineGroups.set(mc.id, { group: g });
+        loadGlb(mc.type === 'mill' ? 'rice_mill' : 'bakery_oven').then(m => {
+          if (!m) return; const cl = m.clone(); cl.scale.setScalar(1.08); g.add(cl);
+          makeClickable(g, { type: 'machine', id: mc.id });
+          if (mc.type === 'mill') windmillSails = cl.getObjectByName('Sails');
+          triggerPop(g);
+        });
+      }
+    }
+
+    for (const a of farm.animals) {
+      if (!animalGroups.has(a.id)) {
+        const g = new THREE.Group(); g.position.set(a.x, 0, a.z); g.rotation.y = Math.random() * 6.28; scene.add(g);
+        animalGroups.set(a.id, { group: g, homeX: a.x, homeZ: a.z, tx: a.x, tz: a.z, wait: Math.random() * 2 });
+        loadGlb(a.type === 'cow' ? 'cow_cozy' : 'chicken_cozy').then(m => {
+          if (!m) return; const cl = m.clone(); cl.scale.setScalar(a.type === 'cow' ? 1.0 : 1.05); g.add(cl);
+          makeClickable(g, { type: 'animal', id: a.id }); triggerPop(g);
+        });
+      }
+    }
+
+    for (const d of farm.decor) {
+      if (!decorGroups.has(d.id)) {
+        const g = new THREE.Group(); g.position.set(d.x, 0, d.z); scene.add(g); decorGroups.set(d.id, g);
+        loadGlb('sugar_palm_cozy').then(m => { if (!m) return; const cl = m.clone(); cl.scale.setScalar(1.0 + Math.random()*0.3); g.add(cl); triggerPop(g); });
+      }
+    }
+
+    if (S) S.setWeather(farm.weather || 'sunny');
+    updateHud();
+    if (activeModal) renderModal();
+  }
+
+  function syncAvatars() {
+    const alive = new Set(players.map(p => p.id));
+    for (const [id, av] of avatarGroups) { if (!alive.has(id)) { scene.remove(av.group); avatarGroups.delete(id); } }
+    for (const p of players) {
+      if (!avatarGroups.has(p.id)) {
+        const g = new THREE.Group(); g.position.set(p.x, 0, p.z); scene.add(g);
+        avatarGroups.set(p.id, { group: g, tx: p.x, tz: p.z, yaw: p.yaw || 0, waveUntil: 0, phase: Math.random() * 6 });
+        loadGlb('farmer_cozy').then(m => {
+          if (!m) return; const cl = m.clone(); cl.scale.setScalar(0.96);
+          cl.traverse(n => { if (n.isMesh && n.material && n.material.name === 'ShirtTeal') { n.material = n.material.clone(); n.material.color.set(p.color || '#1f9fa8'); } });
+          g.add(cl); triggerPop(g);
+        });
+      }
+      const av = avatarGroups.get(p.id);
+      if (p.id !== myId) { av.tx = p.x; av.tz = p.z; av.yaw = p.yaw || 0; }
+    }
+  }
+
+  // --- INPUT (Drag Pan, Wheel + Mobile Pinch Zoom, Tap/Click) ---
+  const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2(), keys = {};
+  let dragging = false, moved = false, downX = 0, downY = 0, lastX = 0, lastY = 0;
+  let touches = new Map(), lastPinch = 0;
+  let localPos = { x: 0.5, z: 5.5 };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (S) S.unlock();
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 1) { dragging = true; moved = false; downX = lastX = e.clientX; downY = lastY = e.clientY; }
+    else if (touches.size === 2) { const arr = [...touches.values()]; lastPinch = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y); dragging = false; }
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      const arr = [...touches.values()]; const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      if (lastPinch > 0) { camZoom = Math.max(14, Math.min(50, camZoom - (d - lastPinch) * 0.06)); updateCamera(); }
+      lastPinch = d; return;
+    }
+    if (!dragging || titleActive || introActive) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) moved = true;
+    if (moved) {
+      camTarget.x = Math.max(-28, Math.min(30, camTarget.x - dx * 0.032));
+      camTarget.z = Math.max(-20, Math.min(18, camTarget.z - dy * 0.032));
+      updateCamera();
+    }
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  window.addEventListener('pointerup', (e) => {
+    touches.delete(e.pointerId);
+    if (dragging && !moved && e.target === canvas && !titleActive && !introActive) handleWorldClick(e.clientX, e.clientY);
+    if (touches.size === 0) { dragging = false; lastPinch = 0; }
+  });
+  canvas.addEventListener('wheel', (e) => {
+    if (titleActive || introActive) return;
+    camZoom = Math.max(14, Math.min(50, camZoom + e.deltaY * 0.02)); updateCamera();
+  }, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    keys[e.code] = true;
+    if (e.code === 'KeyH') { send({ type: 'wave' }); if (S) S.wave(); }
+    if (e.code === 'Escape') closeModal();
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  function getSpeedMult() { return farm && farm.weather === 'rainy' ? 1.35 : 1.0; }
+
+  function handleWorldClick(cx, cy) {
+    if (!farm) return;
+    pointer.x = (cx / innerWidth) * 2 - 1;
+    pointer.y = -(cy / innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(clickTargets, true);
+    if (hits.length > 0) {
+      const meta = hits[0].object.userData.clickMeta;
+      if (!meta) return;
+      if (meta.type === 'plot') {
+        const p = farm.plots.find(pl => pl.id === meta.id); if (!p) return;
+        localPos.x = p.x; localPos.z = p.z + 1.0;
+        const av = avatarGroups.get(myId); if (av) { av.tx = localPos.x; av.tz = localPos.z; }
+        if (!p.crop) { if (S) S.plant(); send({ type: 'plant', plotId: p.id, crop: selectedSeed }); }
+        else if (((Date.now() - p.plantedAt) / 1000) * getSpeedMult() >= p.growSec) { if (S) S.harvest(); send({ type: 'harvest', plotId: p.id }); }
+        else { if (S) S.click(); toast('Still growing! Watch the timer bubble.'); }
+      } else if (meta.type === 'machine') { if (S) S.machine(); send({ type: 'machine_use', machineId: meta.id }); }
+      else if (meta.type === 'animal') {
+        const an = farm.animals.find(x => x.id === meta.id);
+        if (an && S) { if (an.type === 'cow') S.cow(); else S.chicken(); }
+        send({ type: 'animal_collect', animalId: meta.id });
+      } else if (meta.type === 'npc') { activeNpcId = meta.id; if (S) S.npcHello(); openModal('npc'); }
+      else if (meta.type === 'market') openModal('market');
+      else if (meta.type === 'quest') openModal('quests');
+      else if (meta.type === 'order') openModal('orders');
+      else if (meta.type === 'barn') openModal('barn');
+      return;
+    }
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(plane, pt)) {
+      const av = avatarGroups.get(myId);
+      if (av) { av.tx = Math.max(-26, Math.min(28, pt.x)); av.tz = Math.max(-18, Math.min(13, pt.z)); }
+    }
+  }
+
+  // --- WEBSOCKET SHARED SESSION ---
+  function connect(code) {
+    roomCode = (code || 'KAMPONG').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'KAMPONG';
+    localStorage.setItem('kd_room', roomCode);
+    if (ws) ws.close();
+    const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    ws = new WebSocket(`${proto}${location.host}/ws?room=${encodeURIComponent(roomCode)}`);
+    ws.onopen = () => send({ type: 'profile', name: playerName });
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'welcome') {
+        myId = m.you.id; roomCode = m.room; farm = m.farm; players = m.players;
+        crops = m.crops; goods = m.goods; allItems = { ...crops, ...goods };
+        buildSeedBar(); syncSceneFromFarm(); syncAvatars();
+      } else if (m.type === 'state') {
+        farm = m.farm; players = m.players; syncSceneFromFarm(); syncAvatars();
+        if (m.fx) {
+          spawnSparkles(m.fx.x, m.fx.z, m.fx.kind === 'coin' ? '#ffca3a' : '#9ef564', 10);
+          spawnFloat(m.fx.x, m.fx.z, m.fx.text);
+          if (m.fx.kind === 'coin' && S) S.coin();
+          if (m.fx.kind === 'build' && S) S.build();
+          if (m.fx.kind === 'tuktuk' && S) S.tuktuk();
+          if (m.fx.leveled) { if (S) S.levelUp(); toast(`🎉 LEVEL UP! Welcome to Level ${farm.level}!`); }
+        }
+      } else if (m.type === 'players') { players = m.players; syncAvatars(); updateHud(); }
+      else if (m.type === 'pose') { const av = avatarGroups.get(m.player.id); if (av) { av.tx = m.player.x; av.tz = m.player.z; av.yaw = m.player.yaw; } }
+      else if (m.type === 'wave') { const av = avatarGroups.get(m.id); if (av) av.waveUntil = Date.now() + 1800; if (S) S.wave(); toast(`👋 ${m.name} waved hello!`); }
+      else if (m.type === 'chat') {
+        farm.chat = m.chat; const last = m.chat[m.chat.length - 1];
+        if (last && last.name) { const pl = players.find(x => x.name === last.name); if (pl) chatPopups.set(pl.id, { text: last.text, until: Date.now() + 4200 }); if (S) S.chat(); }
+        if (activeModal === 'coop') renderModal();
+      } else if (m.type === 'toast') { if (S) S.error(); toast(m.text); }
+    };
+    ws.onclose = () => setTimeout(() => connect(roomCode), 2500);
+  }
+  function send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+  // --- UI ---
+  function buildSeedBar() {
+    const bar = document.getElementById('seedBar');
+    bar.innerHTML = Object.values(crops).map(c =>
+      `<button class="seed-pill ${selectedSeed === c.id ? 'active' : ''}" data-seed="${c.id}"><span>${c.icon}</span><small>${c.seedCost}🪙</small></button>`
+    ).join('');
+    bar.querySelectorAll('.seed-pill').forEach(b => b.onclick = () => { selectedSeed = b.dataset.seed; if (S) S.seed(); buildSeedBar(); });
+  }
+
+  function updateHud() {
+    if (!farm) return;
+    document.getElementById('coinsText').textContent = farm.coins.toLocaleString();
+    document.getElementById('gemsText').textContent = farm.gems;
+    document.getElementById('levelText').textContent = `Lv.${farm.level}`;
+    document.getElementById('xpFill').style.width = `${Math.min(100, (farm.xp / (farm.level * 120)) * 100)}%`;
+    document.getElementById('onlineText').textContent = `${players.length} Online · ${roomCode}`;
+    const wm = { sunny: ['☀️', 'Sunny'], cloudy: ['⛅', 'Cloudy'], sunset: ['🌅', 'Sunset'], rainy: ['🌧️', 'Rain +35%'] };
+    const wi = wm[farm.weather || 'sunny'] || wm.sunny;
+    document.getElementById('weatherIcon').textContent = wi[0];
+    document.getElementById('weatherText').textContent = wi[1];
+
+    const qReady = farm.quests.some(q => !q.done && q.have >= q.need);
+    document.getElementById('questBadge').classList.toggle('hidden', !qReady);
+
+    const ripeCnt = farm.plots.filter(p => p.crop && ((Date.now() - p.plantedAt) / 1000) * getSpeedMult() >= p.growSec).length;
+    const hb = document.getElementById('btnHarvestAll');
+    hb.classList.toggle('hidden', ripeCnt < 2);
+    hb.textContent = `🌾 Harvest All (${ripeCnt})`;
+
+    // Smart Next-Step Goal Chip
+    const gc = document.getElementById('goalChip');
+    const st = farm.stats || {};
+    if (qReady) gc.innerHTML = '<b>🎁 Quest Ready!</b><br/><small>Tap 📜 Quests to claim reward</small>';
+    else if (ripeCnt >= 1) gc.innerHTML = `<b>🌾 ${ripeCnt} Crop${ripeCnt>1?'s':''} Ready!</b><br/><small>Tap shimmering plots to harvest</small>`;
+    else if ((st.talked || 0) < 1) gc.innerHTML = '<b>👋 Meet the Village!</b><br/><small>Tap Bopha, Sokha, Dara or Rith</small>';
+    else if ((st.sold || 0) < 1) gc.innerHTML = '<b>🏪 Sell at Market</b><br/><small>List crops for friends or quick-sell</small>';
+    else gc.innerHTML = '<b>🚚 Fulfill Tuk-Tuk Order</b><br/><small>Earn bonus Riel &amp; XP together!</small>';
+    gc.onclick = () => { if (S) S.open(); openModal(qReady ? 'quests' : (st.sold || 0) < 1 ? 'market' : 'orders'); };
+  }
+
+  function openModal(id) { activeModal = id; if (S) S.open(); document.getElementById('modalWrap').classList.remove('hidden'); renderModal(); }
+  function closeModal() { activeModal = null; if (S) S.close(); document.getElementById('modalWrap').classList.add('hidden'); }
+
+  function npcMoodKey() {
+    if (farm && farm.weather === 'rainy') return 'rain';
+    if (farm && farm.weather === 'sunset') return 'evening';
+    return 'morning';
+  }
+
+  function renderModal() {
+    if (!farm || !activeModal) return;
+    const title = document.getElementById('modalTitle'), tabs = document.getElementById('modalTabs'), body = document.getElementById('modalBody');
+    tabs.innerHTML = '';
+
+    if (activeModal === 'shop') {
+      title.textContent = '🛒 Kampong Shop';
+      tabs.innerHTML = ['seeds', 'farm', 'decor'].map(t => `<button class="tab-btn ${shopTab === t ? 'active' : ''}" data-t="${t}">${t === 'seeds' ? 'Seeds' : t === 'farm' ? 'Animals & Plots' : 'Decor'}</button>`).join('');
+      tabs.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => { if (S) S.click(); shopTab = b.dataset.t; renderModal(); });
+      if (shopTab === 'seeds') {
+        body.innerHTML = `<div class="grid-cards">${Object.values(crops).map(c => `<div class="item-tile"><div class="big">${c.icon}</div><strong>${c.name}</strong><small>Grow ${c.growSec}s · Sells ${c.sell}🪙</small><button class="dock-btn btn-green" data-sel="${c.id}">Select (${c.seedCost}🪙)</button></div>`).join('')}</div>`;
+        body.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { selectedSeed = b.dataset.sel; if (S) S.seed(); buildSeedBar(); closeModal(); toast(`Tap any empty plot to plant ${crops[selectedSeed].name}!`); });
+      } else if (shopTab === 'farm') {
+        const plotCost = 150 + Math.max(0, farm.plots.length - 24) * 75;
+        body.innerHTML = `<div class="grid-cards">
+          <div class="item-tile"><div class="big">🌱</div><strong>Extra Soil Plot</strong><small>${farm.plots.length}/36</small><button class="dock-btn btn-green" id="buyPlotBtn">${plotCost}🪙</button></div>
+          <div class="item-tile"><div class="big">🐔</div><strong>Farm Chicken</strong><small>Lays Eggs</small><button class="dock-btn btn-green" data-buya="chicken">120🪙</button></div>
+          <div class="item-tile"><div class="big">🐄</div><strong>Dairy Cow</strong><small>Fresh Milk</small><button class="dock-btn btn-green" data-buya="cow">220🪙</button></div>
+        </div>`;
+        body.querySelector('#buyPlotBtn').onclick = () => { if (S) S.build(); send({ type: 'buy_plot' }); };
+        body.querySelectorAll('[data-buya]').forEach(b => b.onclick = () => { if (S) S.build(); send({ type: 'buy_animal', animal: b.dataset.buya }); });
+      } else {
+        body.innerHTML = `<div class="grid-cards"><div class="item-tile"><div class="big">🌴</div><strong>Sugar Palm</strong><small>Cambodian Tree</small><button class="dock-btn btn-green" id="buyPalmBtn">80🪙</button></div></div>`;
+        body.querySelector('#buyPalmBtn').onclick = () => { if (S) S.build(); send({ type: 'buy_decor' }); };
+      }
+    } else if (activeModal === 'quests') {
+      title.textContent = `📜 Daily Quests — Day ${farm.day}`;
+      body.innerHTML = farm.quests.map(q => {
+        const ready = !q.done && q.have >= q.need;
+        return `<div class="row-card"><div><strong>${q.done ? '✅ ' : ''}${q.title}</strong><small>${q.have}/${q.need} · +${q.rewardCoins}🪙 +${q.rewardXp}XP +${q.rewardGems}💎</small></div><button class="dock-btn ${q.done ? 'btn-wood' : ready ? 'btn-green' : 'btn-amber'}" ${!ready ? 'disabled' : ''} data-claim="${q.id}">${q.done ? 'Claimed' : ready ? 'Claim!' : 'In Progress'}</button></div>`;
+      }).join('');
+      body.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { if (S) S.quest(); send({ type: 'claim_quest', questId: b.dataset.claim }); });
+    } else if (activeModal === 'market') {
+      title.textContent = '🏪 Roadside Market Stall (Shared!)';
+      body.innerHTML = `<p style="font-size:12.5px;color:#7a522a">List surplus goods for real friends in room <b>${roomCode}</b>!</p><div class="grid-cards">${farm.market.map(s => {
+        if (s.item) { const it = allItems[s.item]; return `<div class="item-tile"><div class="big">${it.icon}</div><strong>${s.qty}× ${it.name}</strong><small>${s.seller}</small><button class="dock-btn btn-amber" data-mbuy="${s.slot}">${s.seller === playerName ? 'Collect' : 'Buy'} ${s.price}🪙</button></div>`; }
+        return `<div class="item-tile"><div class="big">➕</div><strong>Empty Slot</strong><small>Sell from Barn</small><select class="input-field" id="msel-${s.slot}" style="width:100%;padding:4px">${Object.values(allItems).filter(i => (farm.barn[i.id] || 0) > 0).map(i => `<option value="${i.id}">${i.icon} ${i.name} (${farm.barn[i.id]})</option>`).join('')}</select><button class="dock-btn btn-green" data-mlist="${s.slot}">List 1</button></div>`;
+      }).join('')}</div>`;
+      body.querySelectorAll('[data-mbuy]').forEach(b => b.onclick = () => send({ type: 'market_buy', slot: b.dataset.mbuy }));
+      body.querySelectorAll('[data-mlist]').forEach(b => b.onclick = () => {
+        const sel = document.getElementById(`msel-${b.dataset.mlist}`); if (!sel || !sel.value) return toast('Barn is empty!');
+        const it = allItems[sel.value]; send({ type: 'market_list', slot: b.dataset.mlist, item: it.id, qty: 1, price: Math.round(it.sell * 1.15) });
+      });
+    } else if (activeModal === 'orders') {
+      const o = farm.order, it = allItems[o.item], have = farm.barn[o.item] || 0;
+      title.textContent = '🚚 Delivery Tuk-Tuk Orders';
+      body.innerHTML = `<div class="row-card"><div><strong>${o.customer}</strong><small>Wants: ${o.qty}× ${it.icon} ${it.name} (You have ${have})</small><small>Reward: +${o.rewardCoins}🪙 +${o.rewardXp}XP</small></div><button class="dock-btn ${have >= o.qty ? 'btn-green' : 'btn-wood'}" id="btnDeliver" ${have < o.qty ? 'disabled' : ''}>🚚 Send Tuk-Tuk!</button></div>`;
+      document.getElementById('btnDeliver').onclick = () => { send({ type: 'fulfill_order' }); closeModal(); };
+    } else if (activeModal === 'barn') {
+      title.textContent = '🏚️ Khmer Barn Storage';
+      body.innerHTML = `<div class="grid-cards">${Object.values(allItems).map(it => {
+        const qty = farm.barn[it.id] || 0;
+        return `<div class="item-tile"><div class="big">${it.icon}</div><strong>${it.name}</strong><small>Qty: ${qty} · ${it.sell}🪙</small><div style="display:flex;gap:4px"><button class="dock-btn btn-red" style="padding:5px 8px;font-size:11px" ${qty <= 0 ? 'disabled' : ''} data-qs="${it.id}" data-q="1">Sell 1</button><button class="dock-btn btn-amber" style="padding:5px 8px;font-size:11px" ${qty <= 0 ? 'disabled' : ''} data-qs="${it.id}" data-q="${qty}">All</button></div></div>`;
+      }).join('')}</div>`;
+      body.querySelectorAll('[data-qs]').forEach(b => b.onclick = () => send({ type: 'quick_sell', item: b.dataset.qs, qty: Number(b.dataset.q) }));
+    } else if (activeModal === 'npc') {
+      const n = NPCS.find(x => x.id === activeNpcId) || NPCS[0];
+      const mood = npcMoodKey();
+      const text = n.lines[mood] || n.lines.greet;
+      const hearts = (farm.npcHearts && farm.npcHearts[n.id]) || 1;
+      title.textContent = `${n.icon} ${n.name} — ${n.role} (${'♥'.repeat(Math.min(5, hearts))})`;
+      body.innerHTML = `
+        <div class="row-card" style="display:block">
+          <div id="npcEnLine" style="font-size:15px;font-weight:600;color:#4c280a;line-height:1.45">${text}</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="dock-btn btn-amber" id="npcTipBtn">💡 Smart Tip</button>
+          <button class="dock-btn btn-red" id="npcGiftBtn">🎁 Gift (+♥)</button>
+          <button class="dock-btn btn-blue" id="npcShortBtn">${n.shortcutLabel}</button>
+        </div>`;
+      document.getElementById('npcTipBtn').onclick = () => {
+        if (S) S.click();
+        document.getElementById('npcEnLine').textContent = n.lines.tip;
+      };
+      document.getElementById('npcGiftBtn').onclick = () => { if (S) S.npcHello(); send({ type: 'npc_gift', npcId: n.id }); };
+      document.getElementById('npcShortBtn').onclick = () => openModal(n.shortcut);
+    } else if (activeModal === 'settings') {
+      title.textContent = '⚙️ Settings & Weather';
+      body.innerHTML = `
+        <div class="toggle-row"><strong>Master Volume (${Math.round(settings.volume * 100)}%)</strong><input id="sVol" type="range" min="0" max="1" step="0.05" value="${settings.volume}" /></div>
+        <div class="toggle-row"><strong>Sound Effects</strong><input id="sSfx" type="checkbox" ${settings.sfx ? 'checked' : ''} /></div>
+        <div class="toggle-row"><strong>Rain &amp; Birds Ambience</strong><input id="sAmb" type="checkbox" ${settings.ambience ? 'checked' : ''} /></div>
+        <div class="toggle-row"><strong>Graphics Quality</strong><select class="input-field" id="sQual"><option value="high" ${settings.quality==='high'?'selected':''}>High (Shadows)</option><option value="balanced" ${settings.quality==='balanced'?'selected':''}>Balanced</option><option value="fast" ${settings.quality==='fast'?'selected':''}>Fast / Mobile</option></select></div>
+        <div class="toggle-row"><strong>Weather (Room-Synced!)</strong><div style="display:flex;gap:5px;flex-wrap:wrap">${['sunny','cloudy','sunset','rainy'].map(w => `<button class="tab-btn ${farm.weather===w?'active':''}" data-w="${w}">${w}</button>`).join('')}</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="dock-btn btn-blue" id="sResetCam">Reset Camera</button><button class="dock-btn btn-green" id="sSaveClose">Done</button></div>`;
+      document.getElementById('sVol').oninput = (e) => { settings.volume = Number(e.target.value); saveSettings(); };
+      document.getElementById('sSfx').onchange = (e) => { settings.sfx = e.target.checked; saveSettings(); };
+      document.getElementById('sAmb').onchange = (e) => { settings.ambience = e.target.checked; saveSettings(); if (S) S.setWeather(farm.weather); };
+      document.getElementById('sQual').onchange = (e) => { settings.quality = e.target.value; saveSettings(); };
+      body.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { send({ type: 'set_weather', weather: b.dataset.w }); if (S) S.click(); });
+      document.getElementById('sResetCam').onclick = () => { camTarget.set(-0.8, 0, -0.4); camZoom = 38; updateCamera(); toast('Camera reset!'); };
+      document.getElementById('sSaveClose').onclick = closeModal;
+    } else if (activeModal === 'coop') {
+      title.textContent = `👥 Shared Session · Room ${roomCode}`;
+      const invite = `${location.origin}${location.pathname}?room=${roomCode}`;
+      body.innerHTML = `
+        <div class="row-card"><div style="display:flex;gap:8px;flex-wrap:wrap;width:100%">
+          <input class="input-field" id="inpName" value="${playerName}" placeholder="Your Name" style="flex:1" />
+          <input class="input-field" id="inpRoom" value="${roomCode}" placeholder="Room Code" style="width:130px" />
+          <button class="dock-btn btn-blue" id="btnJoinRoom">Join</button>
+          <button class="dock-btn btn-green" id="btnCopyInvite">Copy Invite</button>
+        </div></div>
+        <div style="font-size:12.5px;color:#194f8f;font-weight:700">Players farming together right now (${players.length}):</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${players.map(p => `<span class="pill pill-cream" style="font-size:12px">● ${p.name}${p.id === myId ? ' (You)' : ''}</span>`).join('')}</div>
+        <div class="chat-box">${(farm.chat || []).map(c => c.sys ? `<div style="color:#6c7d8f"><i>${c.text}</i></div>` : `<div><b style="color:${c.color || '#194f8f'}">${c.name}:</b> ${c.text}</div>`).join('')}</div>
+        <form id="chatForm" style="display:flex;gap:8px"><input class="input-field" id="chatInp" placeholder="Say hello to friends..." style="flex:1" /><button class="dock-btn btn-blue" type="submit">Send</button></form>`;
+      document.getElementById('btnJoinRoom').onclick = () => {
+        playerName = document.getElementById('inpName').value.trim() || 'Khmer Farmer'; localStorage.setItem('kd_name', playerName);
+        const nr = document.getElementById('inpRoom').value.trim(); if (nr.toUpperCase() !== roomCode) connect(nr); else send({ type: 'profile', name: playerName });
+        toast(`Joined room ${roomCode}!`);
+      };
+      document.getElementById('btnCopyInvite').onclick = () => { navigator.clipboard?.writeText(invite).catch(() => {}); toast('Invite link copied for Telegram!'); };
+      document.getElementById('chatForm').onsubmit = (e) => { e.preventDefault(); const inp = document.getElementById('chatInp'); if (inp.value.trim()) { send({ type: 'chat', text: inp.value.trim() }); inp.value = ''; } };
+    }
+  }
+
+  // Intro & Title flow
+  function finishIntro() {
+    if (!introActive) return;
+    introActive = false;
+    document.getElementById('introOverlay').classList.add('fade');
+    document.getElementById('titleOverlay').classList.remove('hidden');
+    if (S) { S.unlock(); S.intro(); }
+  }
+  document.getElementById('introOverlay').onclick = finishIntro;
+  setTimeout(finishIntro, 2600);
+
+  function enterGame(openCoop = false) {
+    titleActive = false;
+    document.getElementById('titleOverlay').classList.add('fade');
+    camTarget.set(-0.8, 0, -0.4); camZoom = 38; updateCamera();
+    if (S) { S.unlock(); S.quest(); }
+    if (openCoop) setTimeout(() => openModal('coop'), 250);
+  }
+  document.getElementById('btnEnterGame').onclick = () => enterGame(false);
+  document.getElementById('btnTitleCoop').onclick = () => enterGame(true);
+
+  // Buttons
+  document.getElementById('btnShop').onclick = () => openModal('shop');
+  document.getElementById('btnQuests').onclick = () => openModal('quests');
+  document.getElementById('btnMarket').onclick = () => openModal('market');
+  document.getElementById('btnOrders').onclick = () => openModal('orders');
+  document.getElementById('btnCoop').onclick = () => openModal('coop');
+  document.getElementById('btnCoopTop').onclick = () => openModal('coop');
+  document.getElementById('btnBarn').onclick = () => openModal('barn');
+  document.getElementById('btnSettingsTop').onclick = () => openModal('settings');
+  document.getElementById('btnHarvestAll').onclick = () => { if (S) S.harvest(); send({ type: 'harvest_all' }); };
+  document.getElementById('btnWave').onclick = () => { send({ type: 'wave' }); if (S) S.wave(); const av = avatarGroups.get(myId); if (av) av.waveUntil = Date.now() + 1800; };
+  document.getElementById('modalClose').onclick = closeModal;
+  document.getElementById('modalWrap').onclick = (e) => { if (e.target.id === 'modalWrap') closeModal(); };
+  window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+  // --- ANIMATION LOOP ---
+  const labelsEl = document.getElementById('worldLabels');
+  let lastT = performance.now(), sendTimer = 0;
+
+  function projectLabel(x, y, z, text, cls) {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    if (v.z > 1) return;
+    const sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (-v.y * 0.5 + 0.5) * innerHeight;
+    if (sx < -60 || sx > innerWidth + 60 || sy < -30 || sy > innerHeight + 30) return;
+    const div = document.createElement('div');
+    div.className = 'w-bubble ' + cls; div.style.left = sx + 'px'; div.style.top = sy + 'px'; div.textContent = text;
+    labelsEl.appendChild(div);
+  }
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    const tSec = now / 1000;
+
+    // Sweeping live camera flyover during title screen!
+    if (titleActive && !introActive) {
+      flyAngle += dt * 0.14;
+      camTarget.set(Math.sin(flyAngle) * 7.5, 0, Math.cos(flyAngle) * 2.5);
+      camZoom = 31 + Math.sin(flyAngle * 1.4) * 3;
+      updateCamera();
+    } else if (!introActive) {
+      const spd = 12 * dt;
+      if (keys['KeyW'] || keys['ArrowUp']) camTarget.z = Math.max(-20, camTarget.z - spd);
+      if (keys['KeyS'] || keys['ArrowDown']) camTarget.z = Math.min(18, camTarget.z + spd);
+      if (keys['KeyA'] || keys['ArrowLeft']) camTarget.x = Math.max(-28, camTarget.x - spd);
+      if (keys['KeyD'] || keys['ArrowRight']) camTarget.x = Math.min(30, camTarget.x + spd);
+      updateCamera();
+    }
+
+    // Dynamic weather atmosphere blending!
+    const w = (farm && farm.weather) || 'sunny';
+    const skyTargets = { sunny: ['#66bde8', '#8cd495', '#fff0c4', 1.02, 0.45], cloudy: ['#98b4c4', '#a8bfaa', '#e8eadc', 0.72, 0.50], sunset: ['#e89060', '#c48d68', '#ffad5c', 0.85, 0.36], rainy: ['#647d8c', '#6e847a', '#bfd0d6', 0.52, 0.42] };
+    const st = skyTargets[w] || skyTargets.sunny;
+    scene.background.lerp(new THREE.Color(st[0]), dt * 1.2);
+    scene.fog.color.lerp(new THREE.Color(st[1]), dt * 1.2);
+    sun.color.lerp(new THREE.Color(st[2]), dt * 1.2);
+    sun.intensity += (st[3] - sun.intensity) * dt * 1.2;
+    hemi.intensity += (st[4] - hemi.intensity) * dt * 1.2;
+
+    rainPts.visible = w === 'rainy';
+    if (rainPts.visible) {
+      const a = rainPts.geometry.attributes.position.array;
+      for (let i = 0; i < a.length; i += 3) { a[i+1] -= 22 * dt; if (a[i+1] < 0) a[i+1] = 24; }
+      rainPts.geometry.attributes.position.needsUpdate = true;
+    }
+    const isDusk = w === 'sunset' || w === 'rainy';
+    fireflyPts.material.opacity = isDusk ? 0.78 : 0.0;
+    fireflyPts.rotation.y += dt * 0.06;
+    lanternLights.forEach(pl => pl.intensity += ((isDusk ? 2.2 : 0.1) - pl.intensity) * dt * 2.0);
+
+    // Drifting clouds, circling birds, boat bob, bakery smoke & windmill!
+    clouds.forEach(c => { c.position.x += dt * 0.9; if (c.position.x > 65) c.position.x = -65; });
+    birds.forEach(b => { b.a += b.spd * dt; b.m.position.set(Math.cos(b.a) * b.r, b.h + Math.sin(tSec * 2 + b.a) * 0.4, Math.sin(b.a) * b.r * 0.7); b.m.rotation.y = -b.a; b.m.rotation.z = Math.sin(tSec * 7 + b.a) * 0.25; });
+    if (boatGroup) { boatGroup.position.y = 0.05 + Math.sin(tSec * 1.5) * 0.06; boatGroup.position.x = 2.5 + Math.sin(tSec * 0.25) * 4.5; }
+    smokePuffs.forEach(sp => { sp.p = (sp.p + dt * 0.28) % 1; sp.m.position.set(-1.85 + Math.sin(tSec + sp.p * 6) * 0.22, 2.1 + sp.p * 3.2, -6.55); sp.m.scale.setScalar(0.5 + sp.p * 1.15); sp.m.material.opacity = (1 - sp.p) * 0.45; });
+    if (windmillSails) windmillSails.rotation.y += dt * (w === 'rainy' ? 2.6 : 1.65);
+
+    // Animate custom GLSL water shader, butterflies, water ripples, golden pollen!
+    waterUniforms.uTime.value = tSec;
+    butterflies.forEach(bf => {
+      bf.a += bf.spd * dt;
+      bf.g.position.set(bf.cx + Math.cos(bf.a) * bf.r, 1.2 + Math.sin(tSec * 4 + bf.a) * 0.25, bf.cz + Math.sin(bf.a) * bf.r * 0.7);
+      bf.g.rotation.y = -bf.a;
+      const flp = Math.sin(tSec * 18 + bf.a) * 0.9;
+      bf.wl.rotation.y = flp; bf.wr.rotation.y = -flp;
+    });
+    rippleRings.forEach((rg, idx) => {
+      rg.p = (rg.p + dt * 0.45) % 1;
+      rg.m.scale.setScalar(0.8 + rg.p * 3.4);
+      rg.m.material.opacity = (1 - rg.p) * 0.5;
+      if (idx >= 2 && boatGroup) rg.m.position.set(boatGroup.position.x, 0.08, boatGroup.position.z);
+    });
+    pollenPts.rotation.y += dt * 0.02;
+
+    if (farm) {
+      const mult = getSpeedMult();
+      for (const p of farm.plots) {
+        const entry = plotGroups.get(p.id);
+        if (entry && entry.cropNode && p.crop) {
+          const pct = Math.min(1, ((Date.now() - p.plantedAt) / 1000 * mult) / p.growSec);
+          const s = 0.28 + pct * 0.78;
+          entry.cropNode.scale.set(s, s * (1 + Math.sin(tSec * 2.8 + p.x) * (pct >= 1 ? 0.08 : 0.02)), s);
+          entry.cropNode.rotation.z = Math.sin(tSec * 2.2 + p.x * 1.7) * 0.06;
+          if (entry.halo) entry.halo.material.opacity = pct >= 1 ? 0.45 + Math.sin(tSec * 5 + p.x) * 0.3 : 0;
+        } else if (entry && entry.halo) {
+          entry.halo.material.opacity = 0;
+        }
+      }
+      if (tuktukGroup) {
+        const leaving = farm.tuktukLeavingUntil > Date.now();
+        tuktukGroup.position.x += ((leaving ? 36 : -3.2) - tuktukGroup.position.x) * dt * (leaving ? 1.8 : 2.6);
+        tuktukGroup.position.y = leaving ? Math.abs(Math.sin(tSec * 22)) * 0.08 : Math.sin(tSec * 3) * 0.015;
+      }
+    }
+
+    // Wandering animals & smart village NPCs
+    for (const [, a] of animalGroups) {
+      if (a.wait > 0) { a.wait -= dt; if (a.wait <= 0) { a.tx = a.homeX + (Math.random()-0.5)*2.4; a.tz = a.homeZ + (Math.random()-0.5)*2.4; } }
+      else {
+        const dx = a.tx - a.group.position.x, dz = a.tz - a.group.position.z, d = Math.hypot(dx, dz);
+        if (d < 0.15) a.wait = 2 + Math.random()*3;
+        else { a.group.position.x += (dx/d)*dt*0.9; a.group.position.z += (dz/d)*dt*0.9; a.group.position.y = Math.abs(Math.sin(tSec*7 + a.homeX))*0.06; a.group.rotation.y = Math.atan2(dx, dz); }
+      }
+    }
+    for (const [, np] of npcGroups) {
+      if (np.wait > 0) { np.wait -= dt; if (np.wait <= 0) { np.tx = np.def.homeX + (Math.random()-0.5)*3.5; np.tz = np.def.homeZ + (Math.random()-0.5)*2.8; } }
+      else {
+        const dx = np.tx - np.group.position.x, dz = np.tz - np.group.position.z, d = Math.hypot(dx, dz);
+        if (d < 0.2) np.wait = 3 + Math.random()*4;
+        else { np.group.position.x += (dx/d)*dt*1.05; np.group.position.z += (dz/d)*dt*1.05; np.group.position.y = Math.abs(Math.sin(tSec*9 + np.def.homeX))*0.08; np.group.rotation.y = Math.atan2(dx, dz); }
+      }
+    }
+
+    // Animated Farmer avatars
+    for (const [, av] of avatarGroups) {
+      const dx = av.tx - av.group.position.x, dz = av.tz - av.group.position.z, d = Math.hypot(dx, dz);
+      if (d > 0.08) { av.group.position.x += (dx/d)*Math.min(d, dt*4.6); av.group.position.z += (dz/d)*Math.min(d, dt*4.6); av.group.rotation.y = Math.atan2(dx, dz); av.group.position.y = Math.abs(Math.sin(tSec*12 + av.phase))*0.14; }
+      else av.group.position.y = Math.sin(tSec*2.5 + av.phase)*0.025;
+      av.group.rotation.z = av.waveUntil > Date.now() ? Math.sin(tSec * 18) * 0.18 : av.group.rotation.z * 0.85;
+    }
+
+    sendTimer += dt;
+    if (sendTimer > 0.14 && myId) {
+      sendTimer = 0; const av = avatarGroups.get(myId);
+      if (av) send({ type: 'move', x: Number(av.group.position.x.toFixed(2)), z: Number(av.group.position.z.toFixed(2)), yaw: Number(av.group.rotation.y.toFixed(2)) });
+    }
+
+    popAnims = popAnims.filter(pa => {
+      pa.t += dt * 3.8; const b = pa.base || 1;
+      const s = pa.t >= 1 ? 1 : 0.65 + Math.sin(pa.t * Math.PI * 0.9) * 0.45;
+      if (pa.obj) pa.obj.scale.set(b * s, b * (pa.t < 1 ? 0.8 + Math.sin(pa.t * Math.PI) * 0.35 : 1), b * s);
+      if (pa.t >= 1 && pa.obj) pa.obj.scale.setScalar(b);
+      return pa.t < 1;
+    });
+    sparkles = sparkles.filter(sp => {
+      sp.life -= dt; sp.vy -= 9.8 * dt;
+      sp.m.position.x += sp.vx * dt; sp.m.position.y += sp.vy * dt; sp.m.position.z += sp.vz * dt;
+      sp.m.scale.setScalar(Math.max(0.01, sp.life)); if (sp.life <= 0) scene.remove(sp.m); return sp.life > 0;
+    });
+
+    // World Bubbles (hidden during intro!)
+    labelsEl.innerHTML = '';
+    if (farm && !introActive && !titleActive) {
+      const mult = getSpeedMult();
+      for (const p of farm.plots) {
+        if (!p.crop) continue;
+        const left = Math.ceil((p.growSec - ((Date.now() - p.plantedAt) / 1000 * mult)) / mult);
+        if (left <= 0) projectLabel(p.x, 1.05, p.z, crops[p.crop].icon, 'ready');
+        else if (left < 14) projectLabel(p.x, 0.95, p.z, `${crops[p.crop].icon} ${left}s`, '');
+      }
+      for (const mc of farm.machines) {
+        if (mc.ready) projectLabel(mc.x, 3.6, mc.z, `${goods[mc.ready].icon} Collect!`, 'ready');
+        else if (mc.job) projectLabel(mc.x, 3.4, mc.z, `⏳ ${Math.max(1, Math.ceil(mc.job.sec - (Date.now()-mc.job.startAt)/1000))}s`, '');
+      }
+      for (const a of farm.animals) {
+        if (Date.now() >= a.readyAt) { const av = animalGroups.get(a.id); if (av) projectLabel(av.group.position.x, 1.45, av.group.position.z, a.type === 'cow' ? '🥛' : '🥚', 'ready'); }
+      }
+      projectLabel(-1.5, 2.55, 5.2, '📜 Quests', '');
+      projectLabel(5.5, 2.65, 5.9, '🏪 Market', '');
+      projectLabel(22.5, 2.4, -0.8, 'Kampong Village', 'zone-tag');
+      projectLabel(-20.0, 2.0, 0.5, 'Lotus Pond', 'zone-tag');
+      projectLabel(-3.5, 2.2, -16.0, 'Golden Rice Fields', 'zone-tag');
+      if (tuktukGroup && farm.tuktukLeavingUntil <= Date.now()) projectLabel(tuktukGroup.position.x, 2.25, tuktukGroup.position.z, '🚚 Order', '');
+      for (const [, np] of npcGroups) {
+        projectLabel(np.group.position.x, 2.2, np.group.position.z, `${np.def.icon} ${np.def.name}`, 'npc-tag');
+      }
+      for (const p of players) {
+        const av = avatarGroups.get(p.id); if (!av) continue;
+        const pop = chatPopups.get(p.id);
+        if (pop && pop.until > Date.now()) projectLabel(av.group.position.x, 2.35, av.group.position.z, pop.text, 'chat-pop');
+        else projectLabel(av.group.position.x, 2.15, av.group.position.z, p.name, 'name-tag');
+      }
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  connect(roomCode);
+  requestAnimationFrame(animate);
+})();
