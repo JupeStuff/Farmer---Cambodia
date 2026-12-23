@@ -1,7 +1,7 @@
 {
   "name": "jomka",
-  "version": "2.0.0",
-  "description": "Jomka — Cozy Hay Day-style multiplayer Cambodian farming game (Blender 5.3 + Figma)",
+  "version": "3.0.0",
+  "description": "Jomka — Cozy Hay Day-style multiplayer Cambodian farming game (420x420 expanded valley, Blender 5.3 + Figma + Godot 4.8)",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js"

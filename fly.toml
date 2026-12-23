@@ -1,4 +1,4 @@
-app = "kampong-harvest-jupe-studio"
+app = "jomka-game"
 primary_region = "sin"
 
 [build]
@@ -12,8 +12,8 @@ primary_region = "sin"
   min_machines_running = 1
 
 [[mounts]]
-  source = "farm_data"
+  source = "jomka_data"
   destination = "/data"
 
 [env]
-  WORLD_SAVE_PATH = "/data/world-save.json"
+  ROOM_SAVE_PATH = "/data/jomka-rooms.json"

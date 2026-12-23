@@ -1,16 +1,16 @@
 {
-  "appId": "com.jupestudio.kampongharvest",
-  "appName": "Kampong Harvest",
+  "appId": "com.jupestudio.jomka",
+  "appName": "Jomka",
   "webDir": "public",
   "server": {
     "androidScheme": "https"
   },
   "android": {
-    "backgroundColor": "#231e16",
+    "backgroundColor": "#5bb324",
     "allowMixedContent": true
   },
   "ios": {
-    "backgroundColor": "#231e16",
+    "backgroundColor": "#5bb324",
     "contentInset": "never"
   }
 }
