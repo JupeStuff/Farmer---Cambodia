@@ -168,7 +168,59 @@ FS.UI = (function () {
       bb.classList.add('hidden');
     }
 
+    updateGuideChip(state);
     buildHotbar(state);
+  }
+
+  function updateGuideChip(state) {
+    const el = document.getElementById('guideChip');
+    if (!el) return;
+    const st = state.stats || {};
+    const talked = Boolean(state._talkedNpc);
+    const steps = [
+      { ok: (st.harvested || 0) >= 1, label: 'Harvest ripe crop [Click]' },
+      { ok: (st.planted || 0) >= 1, label: 'Plant seed [6 + Click]' },
+      { ok: (st.watered || 0) >= 1, label: 'Water soil [3 + Click]' },
+      { ok: talked, label: 'Talk to a villager [Click]' },
+      { ok: (st.fishCaught || 0) >= 1, label: 'Fish Mekong River [7]' },
+      { ok: (st.totalEarned || 0) >= 50, label: 'Sell at Market [M]' }
+    ];
+    const doneCnt = steps.filter(s => s.ok).length;
+    if (doneCnt >= steps.length) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    el.innerHTML = `<div class="guide-head"><span>Farm Guide</span><span>${doneCnt}/${steps.length}</span></div>` +
+      steps.slice(0, 4).map(s => `<div class="guide-step ${s.ok ? 'done' : ''}">${s.ok ? '✅' : '○'} ${s.label}</div>`).join('') +
+      `<div style="font-size:10px;color:#ffd885;margin-top:4px;opacity:0.85">Click for full Field Guide [?]</div>`;
+    el.onclick = () => { A.click(); openGuideModal(); };
+  }
+
+  function updateActionPrompt(state, hoverTile) {
+    const el = document.getElementById('actionPrompt');
+    if (!el) return;
+    if (!hoverTile || activeModal) { el.classList.add('hidden'); return; }
+    let msg = '';
+    const npc = (state.npcs || []).find(n => Math.hypot(n.x - (hoverTile.x + 0.5), n.y - (hoverTile.y + 0.5)) < 1.3);
+    if (npc) {
+      const def = C.NPCS.find(x => x.id === npc.id);
+      if (def) msg = `${def.icon} Click to talk to ${def.name} (Khmer Voice!)`;
+    } else {
+      const t = W.getTile(state, hoverTile.x, hoverTile.y);
+      if (t) {
+        if (t.base === 'cottage') msg = '🏠 Click or press F to rest until morning';
+        else if (t.base === 'market') msg = '🏪 Click or press M to open Kampong Market';
+        else if (t.base === 'water' || t.base === 'dock') msg = state.selectedTool === 'rod' ? '🎣 Click to cast into Mekong River!' : (state.selectedTool === 'water' ? '💧 Click to refill Watering Can' : '🎣 Equip Rod (7) to fish here');
+        else if (t.crop && t.crop.progress >= 1) msg = `🌾 Click to harvest ripe ${(C.CROPS[t.crop.id] || {}).name || 'crop'}!`;
+        else if (t.tilled && !t.crop && state.selectedTool === 'seed') msg = `🌰 Click to plant ${(C.CROPS[state.selectedSeed] || {}).name || 'seed'}`;
+        else if (t.tilled && t.crop && t.moisture < 50 && state.selectedTool === 'water') msg = '💧 Click to water thirsty soil';
+        else if (!t.tilled && t.base === 'grass' && !t.struct && !t.tree && state.selectedTool === 'hoe') msg = '⛏️ Click to till fresh paddy soil';
+      }
+    }
+    if (!msg) { el.classList.add('hidden'); return; }
+    el.textContent = msg;
+    el.classList.remove('hidden');
   }
 
   function drawMinimap(state) {
@@ -230,25 +282,35 @@ FS.UI = (function () {
     }
   }
 
-  function showNpcDialog(state, npcId) {
+  function showNpcDialog(state, npcId, forcedMood) {
     const def = C.NPCS.find(n => n.id === npcId);
     const npc = (state.npcs || []).find(n => n.id === npcId);
     if (!def || !npc) return;
+    state._talkedNpc = true;
     const el = document.getElementById('npcDialog');
     el.classList.remove('hidden');
     document.getElementById('npcAvatar').textContent = def.icon;
     document.getElementById('npcName').textContent = def.name;
     document.getElementById('npcRole').textContent = `${def.role} · ${'♥'.repeat(Math.min(5, npc.friendship || 1))}`;
     const q = state.contracts.find(c => c.npcId === npcId && !c.done);
-    const kv = FS.KhmerVoice ? FS.KhmerVoice.getLine(npcId, state) : null;
+    const kv = FS.KhmerVoice
+      ? (forcedMood === 'tip' ? FS.KhmerVoice.getSmartTip(npcId, state) : FS.KhmerVoice.getLine(npcId, state, forcedMood))
+      : null;
     const textEl = document.getElementById('npcText');
     if (kv) {
       textEl.innerHTML =
-        `<div style="font-size:15px;font-weight:700;color:#ffe7b0;margin-bottom:3px">${kv.km}</div>` +
-        `<div style="font-size:11px;font-style:italic;color:rgba(246,237,212,0.72);margin-bottom:5px">${kv.rom}</div>` +
+        `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">` +
+          `<span class="voice-badge" id="voiceStatusBadge">🔊 Native Khmer Voice</span>` +
+          `<small style="color:rgba(246,237,212,0.65);text-transform:uppercase">${forcedMood === 'tip' ? 'Farm Tip' : kv.mood}</small>` +
+        `</div>` +
+        `<div style="font-size:15.5px;font-weight:700;color:#ffe7b0;margin-bottom:3px">${kv.km}</div>` +
+        `<div style="font-size:11px;font-style:italic;color:rgba(246,237,212,0.74);margin-bottom:5px">${kv.rom}</div>` +
         `<div>${kv.en}${q ? ` — <b>Quest:</b> ${q.title} (${state.inventory[q.itemId] || 0}/${q.qty})` : ''}</div>`;
-      // Speak Khmer automatically on dialog open!
-      FS.KhmerVoice.speak(kv.km);
+      // Play real native Cambodian Khmer neural MP3 automatically!
+      FS.KhmerVoice.speak(kv.km, kv.audioUrl, (playing) => {
+        const vb = document.getElementById('voiceStatusBadge');
+        if (vb) vb.textContent = playing ? '🔊 Speaking Khmer...' : '🔊 Native Khmer Voice';
+      });
     } else {
       textEl.textContent = q
         ? `"${def.greeting}" — Could you help with: ${q.title} (${state.inventory[q.itemId] || 0}/${q.qty})?`
@@ -259,14 +321,35 @@ FS.UI = (function () {
     if (kv) {
       const vb = document.createElement('button');
       vb.className = 'btn-sm ghost';
-      vb.textContent = FS.KhmerVoice.hasKhmerVoice() ? '🔊 និយាយខ្មែរ (Speak)' : '🔔 Khmer Voice';
-      vb.onclick = () => FS.KhmerVoice.speak(kv.km);
+      vb.textContent = '🔊 Replay Khmer';
+      vb.onclick = () => FS.KhmerVoice.speak(kv.km, kv.audioUrl, (playing) => {
+        const badge = document.getElementById('voiceStatusBadge');
+        if (badge) badge.textContent = playing ? '🔊 Speaking Khmer...' : '🔊 Native Khmer Voice';
+      });
       acts.appendChild(vb);
+
+      const tb = document.createElement('button');
+      tb.className = 'btn-sm ghost';
+      tb.textContent = '💡 Farm Tip';
+      tb.onclick = () => showNpcDialog(state, npcId, 'tip');
+      acts.appendChild(tb);
     }
+    const gb = document.createElement('button');
+    gb.className = 'btn-sm green';
+    gb.textContent = '🎁 Greet / Gift (+♥)';
+    gb.disabled = npc._giftedToday;
+    gb.onclick = () => {
+      npc.friendship = Math.min(5, (npc.friendship || 1) + 1);
+      npc._giftedToday = true;
+      A.hello();
+      toast(`${def.name} smiled warmly! Friendship ♥${npc.friendship}`, 'gold');
+      showNpcDialog(state, npcId, 'greet');
+    };
+    acts.appendChild(gb);
     if (q) {
       const can = (state.inventory[q.itemId] || 0) >= q.qty;
       const b = document.createElement('button');
-      b.className = 'action-btn gold';
+      b.className = 'btn-sm';
       b.disabled = !can;
       b.textContent = can ? `Complete Quest (+${q.reward}🪙)` : `Need ${q.qty} ${(C.CROPS[q.itemId] || C.ITEMS[q.itemId]).name}`;
       b.onclick = () => { hooks.completeContract(q.id); showNpcDialog(state, npcId); };
@@ -274,12 +357,12 @@ FS.UI = (function () {
     }
     if (npcId === 'rowan') {
       const mb = document.createElement('button');
-      mb.className = 'action-btn'; mb.textContent = 'Open Village Market';
+      mb.className = 'btn-sm'; mb.textContent = '🏪 Market';
       mb.onclick = () => { el.classList.add('hidden'); openModal('market', 'sell', state); };
       acts.appendChild(mb);
     } else if (npcId === 'mira') {
       const sb = document.createElement('button');
-      sb.className = 'action-btn'; sb.textContent = 'Browse Seeds';
+      sb.className = 'btn-sm'; sb.textContent = '🌰 Buy Seeds';
       sb.onclick = () => { el.classList.add('hidden'); openModal('market', 'buy', state); };
       acts.appendChild(sb);
     }
@@ -799,6 +882,8 @@ FS.UI = (function () {
     document.getElementById('btnSettings').onclick = () => { A.click(); openModal('settings', 'general', hooks.getState()); };
     const bmp = document.getElementById('btnMultiplayer');
     if (bmp) bmp.onclick = () => { A.click(); openMultiplayerModal(); };
+    const bguide = document.getElementById('btnGuide');
+    if (bguide) bguide.onclick = () => { A.click(); openGuideModal(); };
     const bmod = document.getElementById('btnMod');
     if (bmod) bmod.onclick = () => { A.click(); openModModal(); };
     const bwave = document.getElementById('btnWave');
@@ -838,7 +923,10 @@ FS.UI = (function () {
     if (cm) cm.onclick = () => { A.click(); hooks.cycleCamMode(); };
     if (crs) crs.onclick = () => { A.click(); hooks.resetCam(); };
     const nc = document.getElementById('npcClose');
-    if (nc) nc.onclick = () => document.getElementById('npcDialog').classList.add('hidden');
+    if (nc) nc.onclick = () => {
+      if (FS.KhmerVoice && FS.KhmerVoice.stop) FS.KhmerVoice.stop();
+      document.getElementById('npcDialog').classList.add('hidden');
+    };
   }
 
   function openMultiplayerModal() {
@@ -960,9 +1048,44 @@ FS.UI = (function () {
     };
   }
 
+  function openGuideModal() {
+    activeModal = 'guide';
+    document.getElementById('modalBackdrop').classList.remove('hidden');
+    document.getElementById('modalTitle').textContent = '❓ Kampong Harvest — Field Guide';
+    document.getElementById('modalTabs').innerHTML = '';
+    const body = document.getElementById('modalBody');
+    body.innerHTML = `
+      <div class="card-grid">
+        <div class="item-card">
+          <div class="item-top"><span class="item-emoji">🎮</span><div><strong>Controls</strong><small>PC &amp; Mobile</small></div></div>
+          <p class="item-desc"><b>WASD / Arrows</b> Move · <b>Shift</b> Run · <b>Space</b> Jump<br/><b>Right-Drag / Q/E</b> Orbit Camera · <b>V</b> Camera Mode<br/><b>Click / Tap</b> Farm, harvest, or talk to villagers<br/><b>H</b> Wave · <b>M</b> Market · <b>B</b> Build · <b>F</b> Sleep · <b>U</b> Co-op</p>
+        </div>
+        <div class="item-card">
+          <div class="item-top"><span class="item-emoji">🌾</span><div><strong>Farming Loop</strong><small>Soil → Crop → Riel</small></div></div>
+          <p class="item-desc">1. Till grass with <b>Hoe (2)</b>.<br/>2. Plant seeds with <b>Seeds (6)</b>.<br/>3. Water daily with <b>Can (3)</b> (refill at pond/river!).<br/>4. Harvest ripe crops with <b>Hand (1)</b> or <b>Scythe (4)</b>.<br/>5. Sell at <b>Kampong Market [M]</b> when prices rise!</p>
+        </div>
+        <div class="item-card">
+          <div class="item-top"><span class="item-emoji">🎙️</span><div><strong>Khmer Villagers</strong><small>Real Native Voices!</small></div></div>
+          <p class="item-desc"><b>Bopha (Lotus)</b> — Seeds &amp; soil tips.<br/><b>Sokha (Market)</b> — Trade &amp; price tips.<br/><b>Dara (Pasture)</b> — Cattle, hens &amp; sheep.<br/><b>Rith (Mekong Pier)</b> — Fishing tips &amp; rare eels.<br/>Click any villager to hear <b>native Khmer neural audio</b>, read English subtitles, ask for tips, and build ♥ hearts!</p>
+        </div>
+        <div class="item-card">
+          <div class="item-top"><span class="item-emoji">🧬</span><div><strong>Living Soil &amp; Weather</strong><small>Smart Farming</small></div></div>
+          <p class="item-desc">Use <b>Tab</b> to view <b>Moisture, N-P-K, and Aura</b> lenses. Plant <b>Mung Bean / Clover</b> beside grains to restore Nitrogen naturally! Rain &amp; Monsoon automatically soak all outdoor plots.</p>
+        </div>
+        <div class="item-card">
+          <div class="item-top"><span class="item-emoji">🎣</span><div><strong>Mekong River Fishing</strong><small>Rod (7)</small></div></div>
+          <p class="item-desc">Walk south to the <b>Wooden Pier</b> or pond, equip <b>Rod (7)</b>, click water to cast. When you see <b>❗ BITE!</b>, press <b>Space</b> or click inside the green zone to catch fish &amp; dusk eels!</p>
+        </div>
+        <div class="item-card">
+          <div class="item-top"><span class="item-emoji">🌐</span><div><strong>Co-op Multiplayer</strong><small>Play With Friends</small></div></div>
+          <p class="item-desc">Click <b>Solo / Multiplayer [U]</b> to connect to your 24/7 Render cloud server so friends on PC, Android, and iPhone farm together in the same shared Cambodian village!</p>
+        </div>
+      </div>`;
+  }
+
   return {
-    bind, updateHUD, updateInspector, updateFishingUI, showNpcDialog, openModal, closeModal, renderModal,
-    openMultiplayerModal, openModModal,
+    bind, updateHUD, updateInspector, updateActionPrompt, updateGuideChip, updateFishingUI, showNpcDialog, openModal, closeModal, renderModal,
+    openMultiplayerModal, openModModal, openGuideModal,
     isModalOpen: () => !!activeModal,
     toast, showDaySummary
   };

@@ -6,6 +6,8 @@ var windmill_sails: Node3D
 var sprinkler_head: Node3D
 var boat: Node3D
 var rain_fx: CPUParticles3D
+var fireflies_fx: CPUParticles3D
+var birds: Array[Dictionary] = []
 var lantern_lights: Array[OmniLight3D] = []
 var animals: Array[Dictionary] = []
 var farm_plots: Dictionary = {} # "x,z" -> { node, soil_mesh, crop_node, stage, watered }
@@ -20,6 +22,10 @@ func _ready() -> void:
 	_place_cambodian_world()
 	_build_pasture_fences_and_reeds()
 	_build_weather_particles()
+	_build_zone_signposts()
+	_build_angkor_temple_sanctuary()
+	_build_south_island_camp()
+	_spawn_circling_birds()
 	_scatter_realistic_grass()
 	_spawn_starter_plots()
 	_spawn_player()
@@ -79,11 +85,12 @@ func _setup_atmosphere() -> void:
 	add_child(sun)
 
 func _build_ground_and_water() -> void:
+	# EXPANDED 240x240 Cambodian Valley!
 	var ground := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(140, 140)
-	pm.subdivide_width = 36
-	pm.subdivide_depth = 36
+	pm.size = Vector2(240, 240)
+	pm.subdivide_width = 48
+	pm.subdivide_depth = 48
 	ground.mesh = pm
 
 	var sm := ShaderMaterial.new()
@@ -105,35 +112,33 @@ func _build_ground_and_water() -> void:
 	sb.collision_layer = 1
 	var col := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(140, 0.5, 140)
+	bs.size = Vector3(240, 0.5, 240)
 	col.shape = bs
 	col.position.y = -0.25
 	sb.add_child(col)
 	add_child(sb)
 
-	# Invisible river bank barrier leaving a clean opening ONLY across the wooden bridge!
-	_add_box_collider(Vector3(-31.45, 1.0, 13.4), Vector3(57.1, 2.5, 0.8))
-	_add_box_collider(Vector3(29.95, 1.0, 13.4), Vector3(60.1, 2.5, 0.8))
-	# Walkable arched bridge ramp + side guardrails over Mekong River!
-	_add_box_collider(Vector3(-1.5, 0.25, 14.5), Vector3(2.8, 0.28, 6.2))
-	_add_box_collider(Vector3(-2.95, 1.0, 14.5), Vector3(0.25, 2.2, 6.2))
-	_add_box_collider(Vector3(-0.05, 1.0, 14.5), Vector3(0.25, 2.2, 6.2))
-	_add_box_collider(Vector3(-1.5, 1.0, 17.7), Vector3(3.4, 2.2, 0.6)) # safe end rail
+	# River bank barrier leaving a clean opening ONLY across the wooden bridge to the South Island!
+	_add_box_collider(Vector3(-56.45, 1.0, 13.4), Vector3(107.1, 2.5, 0.8))
+	_add_box_collider(Vector3(54.95, 1.0, 13.4), Vector3(110.1, 2.5, 0.8))
+	# Walkable arched bridge ramp + side guardrails connecting north farm to South Mekong Island!
+	_add_box_collider(Vector3(-1.5, 0.25, 16.5), Vector3(2.8, 0.28, 10.2))
+	_add_box_collider(Vector3(-2.95, 1.0, 16.5), Vector3(0.25, 2.2, 10.2))
+	_add_box_collider(Vector3(-0.05, 1.0, 16.5), Vector3(0.25, 2.2, 10.2))
 
-	# Golden reflective Mekong River south of the farm + Sacred Lotus Sanctuary Pond
-	# Raised to y=0.07/0.08 so wave troughs never dip under ground y=0.0 and z-fight!
+	# Golden reflective Mekong River (expanded 240m wide!) + Sacred Lotus Sanctuary Pond
 	var w_shader: Shader = load("res://shaders/mekong_water.gdshader")
 	var w_mat := ShaderMaterial.new()
 	w_mat.shader = w_shader
 
 	var river := MeshInstance3D.new()
 	var rm := PlaneMesh.new()
-	rm.size = Vector2(140, 22)
-	rm.subdivide_width = 56
-	rm.subdivide_depth = 14
+	rm.size = Vector2(240, 24)
+	rm.subdivide_width = 72
+	rm.subdivide_depth = 16
 	river.mesh = rm
 	river.material_override = w_mat
-	river.position = Vector3(0, 0.07, 23.8)
+	river.position = Vector3(0, 0.07, 24.8)
 	add_child(river)
 
 	var pond := MeshInstance3D.new()
@@ -148,25 +153,25 @@ func _build_ground_and_water() -> void:
 	_add_box_collider(Vector3(13.5, 0.8, 5.5), Vector3(7.8, 2.0, 6.0))
 
 func _build_distant_mountains() -> void:
-	# Continuous distant lush Cardamom Mountain horizon ring so there is NO flat edge!
+	# Multi-layered distant Cardamom Mountain horizon ring for the expanded 240x240 valley!
 	var mt_mat := StandardMaterial3D.new()
-	mt_mat.albedo_color = Color(0.24, 0.30, 0.20)
+	mt_mat.albedo_color = Color(0.22, 0.28, 0.19)
 	mt_mat.roughness = 1.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
-	for i in range(28):
-		var a := (float(i) / 28.0) * TAU
-		var r := rng.randf_range(58.0, 68.0)
+	for i in range(36):
+		var a := (float(i) / 36.0) * TAU
+		var r := rng.randf_range(94.0, 114.0)
 		var m := MeshInstance3D.new()
 		var cm := SphereMesh.new()
-		cm.radius = rng.randf_range(12.0, 20.0)
-		cm.height = rng.randf_range(9.0, 18.0)
+		cm.radius = rng.randf_range(16.0, 26.0)
+		cm.height = rng.randf_range(14.0, 28.0)
 		cm.radial_segments = 12
 		cm.rings = 6
 		m.mesh = cm
 		m.material_override = mt_mat
-		m.position = Vector3(cos(a) * r, -2.5, sin(a) * r)
-		m.scale = Vector3(1.8, rng.randf_range(0.65, 1.25), 1.0)
+		m.position = Vector3(cos(a) * r, -3.0, sin(a) * r)
+		m.scale = Vector3(1.9, rng.randf_range(0.7, 1.35), 1.0)
 		m.rotation.y = -a + PI * 0.5
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
@@ -241,19 +246,102 @@ func _place_cambodian_world() -> void:
 		if node:
 			animals.append({ "node": node, "target": ad["pos"], "wait": randf_range(1.5, 4.5), "spd": ad["spd"] })
 
-	# Organic clustered Sugar Palm & Banana groves (varied heights, natural clumps!)
+	# Organic clustered Sugar Palm & Banana groves across the EXPANDED 240x240 valley!
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	for _i in range(52):
+	for _i in range(115):
 		var a := rng.randf_range(0, TAU)
-		var r := rng.randf_range(15.5, 40.0)
+		var r := rng.randf_range(18.0, 64.0)
 		var px := cos(a) * r
-		var pz := sin(a) * r * 0.72 - 4.0
-		if pz > 11.4 or (px > -15.0 and px < 22.0 and pz > -12.0 and pz < 9.0):
+		var pz := sin(a) * r * 0.72 - 6.0
+		if (pz > 11.2 and pz < 35.0) or (px > -16.0 and px < 24.0 and pz > -13.0 and pz < 9.5) or (px > 26.0 and px < 44.0 and pz > -10.0 and pz < 10.0):
 			continue
-		var path := "res://models/sugar_palm.glb" if rng.randf() < 0.7 else "res://models/banana_tree.glb"
-		var sc := rng.randf_range(0.85, 1.55)
+		var path := "res://models/sugar_palm.glb" if rng.randf() < 0.72 else "res://models/banana_tree.glb"
+		var sc := rng.randf_range(0.85, 1.65)
 		_place_glb(path, Vector3(px, 0, pz), rng.randf_range(0, TAU), sc, Vector3(0.45, 2.5, 0.45))
+
+func _build_zone_signposts() -> void:
+	# Clear wooden Cambodian village signposts so players instantly understand the expanded map!
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.30, 0.20, 0.12)
+	wood.roughness = 0.88
+	var signs := [
+		{ "pos": Vector3(-3.4, 0, 0.4), "text": "PADDY FARM\nRice & Livestock" },
+		{ "pos": Vector3(8.5, 0, -2.0), "text": "KAMPONG MARKET\nSell & Trade [E]" },
+		{ "pos": Vector3(13.5, 0, 1.5), "text": "LOTUS SANCTUARY\n& Village Well" },
+		{ "pos": Vector3(26.0, 0, -2.0), "text": "ANGKOR TEMPLE\nEast Courtyard ->" },
+		{ "pos": Vector3(-3.2, 0, 10.6), "text": "MEKONG PIER\nFish (6) & Island" }
+	]
+	for s in signs:
+		var post := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.05; cm.bottom_radius = 0.07; cm.height = 1.9
+		post.mesh = cm; post.material_override = wood
+		post.position = s["pos"] + Vector3(0, 0.95, 0)
+		add_child(post)
+		var lbl := Label3D.new()
+		lbl.text = s["text"]
+		lbl.position = s["pos"] + Vector3(0, 2.15, 0)
+		lbl.font_size = 28
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.modulate = Color(1.0, 0.90, 0.62)
+		lbl.outline_size = 7
+		add_child(lbl)
+
+func _build_angkor_temple_sanctuary() -> void:
+	# New East Zone: Ancient Angkorian Temple Gate, sandstone courtyard, spirit shrines & reflecting pool!
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.42, 0.36, 0.28)
+	stone.roughness = 0.92
+	var plaza := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(16.0, 0.14, 16.0)
+	plaza.mesh = pm; plaza.material_override = stone
+	plaza.position = Vector3(34.5, 0.04, 0.0)
+	add_child(plaza)
+
+	_place_glb("res://models/khmer_temple_gate.glb", Vector3(28.0, 0, 0.0), 1.57, 1.55)
+	_place_glb("res://models/khmer_temple_gate.glb", Vector3(35.0, 0, -6.5), 0.0, 1.35)
+	_place_glb("res://models/spirit_house.glb", Vector3(35.0, 0, 0.0), 0.0, 1.35, Vector3(0.9, 1.7, 0.9))
+	_place_glb("res://models/khmer_stilt_house.glb", Vector3(39.0, 0, 5.5), -2.2, 1.25, Vector3(2.8, 3.0, 2.4))
+	for px in [31.5, 38.5]:
+		for pz in [-3.5, 3.5]:
+			var pil := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.65, 3.4, 0.65)
+			pil.mesh = bm; pil.material_override = stone
+			pil.position = Vector3(px, 1.7, pz)
+			add_child(pil)
+			_add_box_collider(Vector3(px, 1.7, pz), Vector3(0.65, 3.4, 0.65))
+
+func _build_south_island_camp() -> void:
+	# New South Zone across the Mekong bridge: Cozy Palm Island & River Fishing Camp!
+	var sand := StandardMaterial3D.new()
+	sand.albedo_color = Color(0.56, 0.46, 0.30)
+	sand.roughness = 0.95
+	var isl := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 12.5; cm.bottom_radius = 14.0; cm.height = 0.45
+	isl.mesh = cm; isl.material_override = sand
+	isl.position = Vector3(-1.5, 0.05, 32.0)
+	add_child(isl)
+	_place_glb("res://models/wooden_bridge.glb", Vector3(-1.5, 0.08, 19.6), 0.0, 1.2)
+	_place_glb("res://models/khmer_stilt_house.glb", Vector3(-5.0, 0.25, 33.5), 0.4, 1.15)
+	_place_glb("res://models/boat_sampan.glb", Vector3(7.5, 0.10, 27.2), -0.5, 1.35)
+	for pt in [Vector3(-9.0, 0.2, 29.0), Vector3(4.5, 0.2, 34.0), Vector3(6.5, 0.2, 30.5)]:
+		_place_glb("res://models/sugar_palm.glb", pt, randf() * TAU, 1.25)
+
+func _spawn_circling_birds() -> void:
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.16, 0.14, 0.12)
+	bm.roughness = 0.9
+	for i in range(9):
+		var bird := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.55, 0.05, 0.18)
+		bird.mesh = box; bird.material_override = bm
+		add_child(bird)
+		birds.append({ "node": bird, "r": 14.0 + i * 3.2, "h": 11.5 + (i % 3) * 2.4, "spd": 0.22 + (i % 4) * 0.05, "a": i * 0.9 })
 
 func _build_pasture_fences_and_reeds() -> void:
 	var wood := StandardMaterial3D.new()
@@ -357,6 +445,28 @@ func _build_weather_particles() -> void:
 	drop.material = dm
 	rain_fx.mesh = drop
 	add_child(rain_fx)
+
+	# Glowing dusk fireflies over Mekong riverbank & Lotus Sanctuary!
+	fireflies_fx = CPUParticles3D.new()
+	fireflies_fx.amount = 65
+	fireflies_fx.lifetime = 3.2
+	fireflies_fx.emitting = false
+	fireflies_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fireflies_fx.emission_box_extents = Vector3(26, 2.0, 18)
+	fireflies_fx.gravity = Vector3(0, 0.08, 0)
+	fireflies_fx.initial_velocity_min = 0.2
+	fireflies_fx.initial_velocity_max = 0.6
+	fireflies_fx.position = Vector3(8, 1.6, 8)
+	var ff := SphereMesh.new()
+	ff.radius = 0.055
+	var ffm := StandardMaterial3D.new()
+	ffm.albedo_color = Color(1.0, 0.92, 0.45)
+	ffm.emission_enabled = true
+	ffm.emission = Color(1.0, 0.85, 0.25)
+	ffm.emission_energy_multiplier = 3.5
+	ff.material = ffm
+	fireflies_fx.mesh = ff
+	add_child(fireflies_fx)
 
 func _build_grass_tuft_mesh() -> ArrayMesh:
 	# Lush 5-blade splayed organic grass clump (looks like real tropical tufts, not spikes!)
@@ -473,6 +583,7 @@ func interact_farm_at(world_pos: Vector3, tool: String) -> String:
 	if world_pos.z > 12.2:
 		if tool == "rod":
 			GameManager.inventory["fish"] = int(GameManager.inventory.get("fish", 0)) + 1
+			GameManager.guide_done["fish"] = true
 			GameManager.state_changed.emit()
 			return "Caught a fresh Mekong River fish! (+1 Fish)"
 		return "Equip Rod (6) to fish in the Mekong River!"
@@ -480,6 +591,8 @@ func interact_farm_at(world_pos: Vector3, tool: String) -> String:
 	if tool == "hoe":
 		if not farm_plots.has(key):
 			_create_plot(cell, 0.0)
+			GameManager.guide_done["till"] = true
+			GameManager.state_changed.emit()
 			return "Tilled fresh paddy soil!"
 		return "Soil already tilled."
 	if not farm_plots.has(key):
@@ -497,6 +610,7 @@ func interact_farm_at(world_pos: Vector3, tool: String) -> String:
 				c.scale = Vector3.ONE * 0.45
 				p["node"].add_child(c)
 				p["crop"] = c
+			GameManager.guide_done["plant"] = true
 			GameManager.state_changed.emit()
 			return "Planted fragrant Jasmine Rice!"
 		return "Already planted (or out of seeds)."
@@ -504,6 +618,8 @@ func interact_farm_at(world_pos: Vector3, tool: String) -> String:
 		p["watered"] = true
 		p["soil_mat"].albedo_color = Color(0.16, 0.10, 0.06)
 		p["soil_mat"].roughness = 0.48
+		GameManager.guide_done["water"] = true
+		GameManager.state_changed.emit()
 		return "Watered paddy soil!"
 	if tool == "hand" or tool == "scythe":
 		if p["stage"] >= 1.0:
@@ -527,20 +643,25 @@ func _spawn_player() -> void:
 
 func _spawn_npcs() -> void:
 	var npc_defs := [
-		{ "name": "Bopha", "role": "Lotus Florist", "pos": Vector3(11.0, 0, -2.5), "shelter": Vector3(12.2, 0, -3.9), "tint": Color(0.76, 0.36, 0.46),
-		  "km": "អរុណសួស្តី! ថ្ងៃនេះផ្កាឈូកក្រអូបណាស់។", "rom": "Arun suosdei! Thngai nih phka chhouk kra-ob nas.", "en": "Good morning! The lotus blossoms smell wonderful today." },
-		{ "name": "Sokha", "role": "Market Master", "pos": Vector3(13.5, 0, -4.2), "shelter": Vector3(13.2, 0, -3.9), "tint": Color(0.66, 0.20, 0.16),
-		  "km": "ជម្រាបសួរ! ស្រូវផ្ការំដួលលក់បានថ្លៃណាស់។", "rom": "Choum reap sour! Srov Phka Rumduol luok ban thlai nas.", "en": "Welcome! Jasmine rice fetches a high price at Kampong Market." },
-		{ "name": "Dara", "role": "Livestock Caretaker", "pos": Vector3(-5.0, 0, 1.8), "shelter": Vector3(14.2, 0, -3.9), "tint": Color(0.68, 0.46, 0.22),
-		  "km": "សត្វគោ និងមាន់រីករាយណាស់ព្រឹកនេះ!", "rom": "Sat ko ning moan rikreay nas proek nih!", "en": "The cattle and hens are very happy this morning!" },
-		{ "name": "Rith", "role": "Mekong Angler", "pos": Vector3(0.5, 0, 11.4), "shelter": Vector3(15.2, 0, -3.9), "tint": Color(0.22, 0.38, 0.56),
-		  "km": "ទឹកទន្លេមេគង្គស្ងប់ល្អណាស់សម្រាប់ស្ទូចត្រី!", "rom": "Tuek tonle Mekong sngob la-or nas samrab stouch trey!", "en": "The Mekong River is calm and great for fishing!" }
+		{ "voice": "mira", "name": "Bopha", "role": "Lotus Florist", "pos": Vector3(11.0, 0, -2.5), "shelter": Vector3(12.2, 0, -3.9), "tint": Color(0.76, 0.36, 0.46),
+		  "km": "អរុណសួស្តី! ថ្ងៃនេះផ្កាឈូកក្រអូបណាស់។", "rom": "Arun suosdei! Thngai nih phka chhouk kra-ob nas.", "en": "Good morning! The lotus blossoms smell wonderful today.",
+		  "tip_km": "ដាំសណ្ដែកបាយក្បែរស្រូវ ដើម្បីឱ្យដីកាន់តែមានជីជាតិ!", "tip_rom": "Dam sandaek bay kbae srov!", "tip_en": "Keep paddy soil dark & moist so Jasmine Rice grows fast!" },
+		{ "voice": "rowan", "name": "Sokha", "role": "Market Master", "pos": Vector3(13.5, 0, -4.2), "shelter": Vector3(13.2, 0, -3.9), "tint": Color(0.66, 0.20, 0.16),
+		  "km": "ជម្រាបសួរ! ស្រូវផ្ការំដួលលក់បានថ្លៃណាស់។", "rom": "Choum reap sour! Srov Phka Rumduol luok ban thlai nas.", "en": "Welcome! Jasmine rice fetches a high price at Kampong Market.",
+		  "tip_km": "ចុចលក់ផលិតផលនៅផ្សារ ពេលតម្លៃកំពុងឡើងថ្លៃ!", "tip_rom": "Choch luok phalitphal nov phsar!", "tip_en": "Sell rice, lotus & fish here for Riel to expand your farm!" },
+		{ "voice": "tessa", "name": "Dara", "role": "Livestock Caretaker", "pos": Vector3(-5.0, 0, 1.8), "shelter": Vector3(14.2, 0, -3.9), "tint": Color(0.68, 0.46, 0.22),
+		  "km": "សត្វគោ និងមាន់រីករាយណាស់ព្រឹកនេះ!", "rom": "Sat ko ning moan rikreay nas proek nih!", "en": "The cattle and hens are very happy this morning!",
+		  "tip_km": "ថែទាំសត្វរាល់ថ្ងៃ ដើម្បីទទួលបានពងមាស និងទឹកដោះគោស្រស់!", "tip_rom": "Thaetoam sat roal thngai!", "tip_en": "Our cows, sheep and chickens roam safely in the wooden pasture." },
+		{ "voice": "finn", "name": "Rith", "role": "Mekong Angler", "pos": Vector3(0.5, 0, 11.4), "shelter": Vector3(15.2, 0, -3.9), "tint": Color(0.22, 0.38, 0.56),
+		  "km": "ទឹកទន្លេមេគង្គស្ងប់ល្អណាស់សម្រាប់ស្ទូចត្រី!", "rom": "Tuek tonle Mekong sngob la-or nas samrab stouch trey!", "en": "The Mekong River is calm and great for fishing!",
+		  "tip_km": "ប្រើដងសន្ទូចនៅលើស្ពានទន្លេមេគង្គ ដើម្បីចាប់ត្រីធំៗ!", "tip_rom": "Prae dong santouch nov loe spean!", "tip_en": "Equip Rod (6) on the bridge to catch fresh Mekong River fish!" }
 	]
 	for d in npc_defs:
 		var npc := Node3D.new()
 		npc.add_to_group("npcs")
 		npc.set_script(load("res://scripts/npc_ai.gd"))
 		npc.position = d["pos"]
+		npc.set("voice_id", d["voice"])
 		npc.set("npc_name", d["name"])
 		npc.set("npc_role", d["role"])
 		npc.set("shelter_pos", d["shelter"])
@@ -548,6 +669,9 @@ func _spawn_npcs() -> void:
 		npc.set("line_km", d["km"])
 		npc.set("line_rom", d["rom"])
 		npc.set("line_en", d["en"])
+		npc.set("tip_km", d["tip_km"])
+		npc.set("tip_rom", d["tip_rom"])
+		npc.set("tip_en", d["tip_en"])
 		add_child(npc)
 
 func _on_remote_pose(id: String, pos: Vector3, yaw: float, anim_name: String, p_name: String) -> void:
@@ -620,8 +744,19 @@ func _process(delta: float) -> void:
 	if rain_fx:
 		rain_fx.emitting = is_rain
 	var is_dusk := (hr >= 17.2 or hr <= 6.5)
+	if fireflies_fx:
+		fireflies_fx.emitting = is_dusk
 	for ol in lantern_lights:
 		ol.light_energy = lerpf(ol.light_energy, 2.8 if is_dusk else 0.15, delta * 0.8)
+
+	# Circling tropical birds high over the valley
+	for b in birds:
+		b["a"] += float(b["spd"]) * delta
+		var bn: Node3D = b["node"]
+		var r := float(b["r"])
+		bn.position = Vector3(cos(b["a"]) * r, float(b["h"]) + sin(_t * 1.8 + float(b["a"])) * 0.45, sin(b["a"]) * r)
+		bn.rotation.y = -float(b["a"])
+		bn.rotation.z = sin(_t * 6.5 + float(b["a"])) * 0.25
 
 	if env:
 		var amb_target := 0.30 if is_rain else (0.20 if (hr >= 19.2 or hr <= 5.8) else 0.42)

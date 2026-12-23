@@ -4,8 +4,18 @@ signal state_changed
 signal weather_changed(weather_id: String)
 signal day_changed(day: int, season: String)
 signal toast_requested(msg: String)
-signal npc_dialog_requested(name: String, role: String, km: String, rom: String, en: String)
+signal npc_dialog_requested(npc_node: Node3D)
+signal action_prompt_changed(msg: String)
 signal mp_dialog_requested
+
+var guide_done := {
+	"till": false,
+	"plant": false,
+	"water": false,
+	"talk": false,
+	"fish": false,
+	"sell": false
+}
 
 var money: int = 420
 var stamina: float = 100.0
@@ -87,6 +97,7 @@ func sell_all_produce() -> int:
 		inventory["egg"] = 0
 		inventory["fish"] = 0
 		add_money(total)
+		guide_done["sell"] = true
 		toast_requested.emit("Sold harvest at Kampong Market for +%d Riel!" % total)
 	else:
 		toast_requested.emit("Basket is empty — harvest Jasmine Rice or go fishing first!")

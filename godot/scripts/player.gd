@@ -133,26 +133,25 @@ func _unhandled_input(event: InputEvent) -> void:
 				GameManager.advance_day()
 		GameManager.state_changed.emit()
 
-func _try_interact_nearest() -> void:
-	# Check nearest village NPC first
+func _find_nearest_npc(max_dist: float = 4.0) -> Node3D:
 	var best: Node3D = null
-	var best_d: float = 3.8
+	var best_d: float = max_dist
 	for n in get_tree().get_nodes_in_group("npcs"):
 		var d := global_position.distance_to((n as Node3D).global_position)
 		if d < best_d:
 			best_d = d
 			best = n as Node3D
+	return best
+
+func _try_interact_nearest() -> void:
+	# Check nearest village NPC first
+	var best := _find_nearest_npc(4.0)
 	if best:
-		GameManager.npc_dialog_requested.emit(
-			str(best.get("npc_name")),
-			str(best.get("npc_role")),
-			str(best.get("line_km")),
-			str(best.get("line_rom")),
-			str(best.get("line_en"))
-		)
+		GameManager.guide_done["talk"] = true
+		GameManager.npc_dialog_requested.emit(best)
 		return
 	# Near Village Market -> Sell harvest!
-	if global_position.distance_to(Vector3(13.5, 0, -5.0)) < 4.8:
+	if global_position.distance_to(Vector3(13.5, 0, -5.0)) < 5.0:
 		GameManager.sell_all_produce()
 		return
 	_do_tool_action()
@@ -223,5 +222,23 @@ func _physics_process(delta: float) -> void:
 		_play_anim("Run" if sprinting else "Walk")
 	else:
 		_play_anim("Idle")
+
+	var near_npc := _find_nearest_npc(4.0)
+	if near_npc:
+		GameManager.action_prompt_changed.emit("[E] Talk to %s (Khmer Voice)" % str(near_npc.get("npc_name")))
+	elif global_position.distance_to(Vector3(13.5, 0, -5.0)) < 5.0:
+		GameManager.action_prompt_changed.emit("[E] Sell Harvest at Kampong Market")
+	elif global_position.z > 11.4 and global_position.z < 18.0:
+		GameManager.action_prompt_changed.emit("[Click] Cast Rod (6) into Mekong River")
+	elif GameManager.selected_tool == "hoe":
+		GameManager.action_prompt_changed.emit("[Click] Till fresh paddy soil")
+	elif GameManager.selected_tool == "seed":
+		GameManager.action_prompt_changed.emit("[Click] Plant Jasmine Rice on tilled soil")
+	elif GameManager.selected_tool == "water":
+		GameManager.action_prompt_changed.emit("[Click] Water paddy soil")
+	elif GameManager.selected_tool == "hand" or GameManager.selected_tool == "scythe":
+		GameManager.action_prompt_changed.emit("[Click] Harvest ripe Jasmine Rice")
+	else:
+		GameManager.action_prompt_changed.emit("")
 
 	MPClient.send_pose(global_position, model_root.rotation.y if model_root else 0.0, _cur_anim, GameManager.selected_tool)

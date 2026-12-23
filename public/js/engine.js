@@ -774,6 +774,7 @@ FS.Engine = (function () {
       }
       UI.updateHUD(state);
       UI.updateInspector(state, hoverTile);
+      if (UI.updateActionPrompt) UI.updateActionPrompt(state, hoverTile);
     } else {
       W.tickRealTime({ ...state, speed: 0 }, dt);
     }

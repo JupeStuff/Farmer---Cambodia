@@ -145,19 +145,46 @@ FS.Renderer = (function () {
     }, 256);
     textures.grassGrain.repeat.set(1, 1);
 
-    // DEDICATED non-shared terrain materials (FIXES the solid blue floor bug!)
-    tileMats = {
-      grassA:   new THREE.MeshStandardMaterial({ map: textures.grassGrain, color: '#a89f6d', roughness: 0.94, metalness: 0.0 }),
-      grassB:   new THREE.MeshStandardMaterial({ map: textures.grassGrain, color: '#978e5b', roughness: 0.95, metalness: 0.0 }),
-      grassC:   new THREE.MeshStandardMaterial({ map: textures.grassGrain, color: '#b4a56f', roughness: 0.93, metalness: 0.0 }),
-      path:     new THREE.MeshStandardMaterial({ map: textures.path,       color: '#bfa17c', roughness: 0.96, metalness: 0.0 }),
-      plaza:    new THREE.MeshStandardMaterial({ map: textures.plaza,      color: '#c4b89f', roughness: 0.88, metalness: 0.0 }),
-      soilDry:  new THREE.MeshStandardMaterial({ map: textures.soilDry,    color: '#d8c4a6', roughness: 0.94, metalness: 0.0 }),
-      soilWet:  new THREE.MeshStandardMaterial({ map: textures.soilWet,    color: '#b8a088', roughness: 0.62, metalness: 0.05 }),
-      mulch:    new THREE.MeshStandardMaterial({ map: textures.soilWet,    color: '#c7aa78', roughness: 0.88, metalness: 0.0 }),
-      dock:     new THREE.MeshStandardMaterial({ color: '#6b472b',         roughness: 0.86, metalness: 0.0 }),
-      waterBed: new THREE.MeshStandardMaterial({ color: '#242c22',         roughness: 0.98, metalness: 0.0 })
+    // Load REAL photographed Poly Haven PBR textures (diffuse + normal maps!)
+    const tLoader = new THREE.TextureLoader();
+    const loadPbr = (url, rx = 1, ry = 1, isColor = true) => {
+      const tex = tLoader.load(url);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(rx, ry);
+      tex.anisotropy = 4;
+      if (isColor && tex.encoding !== undefined) tex.encoding = THREE.sRGBEncoding;
+      return tex;
     };
+    textures.pbrGrassDiff = loadPbr('assets/textures/grass_diff.jpg', 1, 1, true);
+    textures.pbrGrassNor  = loadPbr('assets/textures/grass_nor.jpg',  1, 1, false);
+    textures.pbrMudDiff   = loadPbr('assets/textures/mud_diff.jpg',   1, 1, true);
+    textures.pbrMudNor    = loadPbr('assets/textures/mud_nor.jpg',    1, 1, false);
+    textures.pbrSoilDiff  = loadPbr('assets/textures/soil_diff.jpg',  1, 1, true);
+    textures.pbrSoilNor   = loadPbr('assets/textures/soil_nor.jpg',   1, 1, false);
+
+    // DEDICATED non-shared PBR terrain materials (REAL Poly Haven normal-mapped ground!)
+    tileMats = {
+      grassA:   new THREE.MeshStandardMaterial({ map: textures.pbrGrassDiff, normalMap: textures.pbrGrassNor, normalScale: new THREE.Vector2(0.85, 0.85), color: '#a2ad72', roughness: 0.94, metalness: 0.0 }),
+      grassB:   new THREE.MeshStandardMaterial({ map: textures.pbrGrassDiff, normalMap: textures.pbrGrassNor, normalScale: new THREE.Vector2(0.85, 0.85), color: '#919c61', roughness: 0.95, metalness: 0.0 }),
+      grassC:   new THREE.MeshStandardMaterial({ map: textures.pbrGrassDiff, normalMap: textures.pbrGrassNor, normalScale: new THREE.Vector2(0.85, 0.85), color: '#adb378', roughness: 0.93, metalness: 0.0 }),
+      path:     new THREE.MeshStandardMaterial({ map: textures.pbrMudDiff,   normalMap: textures.pbrMudNor,   normalScale: new THREE.Vector2(1.0, 1.0),   color: '#c29c76', roughness: 0.95, metalness: 0.0 }),
+      plaza:    new THREE.MeshStandardMaterial({ map: textures.plaza,        color: '#c2b399', roughness: 0.86, metalness: 0.0 }),
+      soilDry:  new THREE.MeshStandardMaterial({ map: textures.pbrSoilDiff,  normalMap: textures.pbrSoilNor,  normalScale: new THREE.Vector2(1.1, 1.1),   color: '#c7a988', roughness: 0.94, metalness: 0.0 }),
+      soilWet:  new THREE.MeshStandardMaterial({ map: textures.pbrSoilDiff,  normalMap: textures.pbrSoilNor,  normalScale: new THREE.Vector2(1.15, 1.15), color: '#6b4e38', roughness: 0.56, metalness: 0.06 }),
+      mulch:    new THREE.MeshStandardMaterial({ map: textures.pbrSoilDiff,  normalMap: textures.pbrSoilNor,  normalScale: new THREE.Vector2(0.95, 0.95), color: '#9e7c52', roughness: 0.86, metalness: 0.0 }),
+      dock:     new THREE.MeshStandardMaterial({ color: '#6b472b',           roughness: 0.84, metalness: 0.0 }),
+      waterBed: new THREE.MeshStandardMaterial({ color: '#242c22',           roughness: 0.98, metalness: 0.0 })
+    };
+
+    // Soft circular glow sprite texture so pollen, petals & fireflies are NEVER flat white squares!
+    textures.softDot = makeCanvasTex((cx, s) => {
+      const g = cx.createRadialGradient(s / 2, s / 2, 1, s / 2, s / 2, s / 2);
+      g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+      g.addColorStop(0.35, 'rgba(255,252,235,0.75)');
+      g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, s, s);
+    }, 64);
   }
 
   function mat(color, opts = {}) {
@@ -306,13 +333,19 @@ FS.Renderer = (function () {
     );
     scene.add(skyDome);
 
-    // 2. Vast Rolling Golden-Olive Countryside Plane (matches FS25 sunlit meadow!)
-    textures.outerGrass = textures.grassGrain.clone();
-    textures.outerGrass.needsUpdate = true;
-    textures.outerGrass.repeat.set(16, 16);
+    // 2. Vast Rolling Lush Meadow Plane using REAL Poly Haven PBR grass + normal map!
+    const outerLoader = new THREE.TextureLoader();
+    const outerDiff = outerLoader.load('assets/textures/grass_diff.jpg');
+    const outerNor = outerLoader.load('assets/textures/grass_nor.jpg');
+    outerDiff.wrapS = outerDiff.wrapT = THREE.RepeatWrapping;
+    outerNor.wrapS = outerNor.wrapT = THREE.RepeatWrapping;
+    outerDiff.repeat.set(22, 22);
+    outerNor.repeat.set(22, 22);
+    if (outerDiff.encoding !== undefined) outerDiff.encoding = THREE.sRGBEncoding;
+    textures.outerGrass = outerDiff;
     const outerGround = new THREE.Mesh(
-      new THREE.CircleGeometry(88, 64),
-      new THREE.MeshStandardMaterial({ map: textures.outerGrass, color: '#9c8f5e', roughness: 0.96, metalness: 0.0 })
+      new THREE.CircleGeometry(96, 64),
+      new THREE.MeshStandardMaterial({ map: outerDiff, normalMap: outerNor, normalScale: new THREE.Vector2(0.75, 0.75), color: '#8f9b60', roughness: 0.96, metalness: 0.0 })
     );
     outerGround.rotation.x = -Math.PI / 2;
     outerGround.position.set(0, -0.26, 0);
@@ -1031,21 +1064,21 @@ FS.Renderer = (function () {
     const count = 520, pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) { pos[i*3] = (Math.random() - 0.5) * 34; pos[i*3+1] = Math.random() * 14; pos[i*3+2] = (Math.random() - 0.5) * 28; }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    weatherPoints = new THREE.Points(wg, new THREE.PointsMaterial({ color: '#b5e3ff', size: 0.14, transparent: true, opacity: 0.8 }));
+    weatherPoints = new THREE.Points(wg, new THREE.PointsMaterial({ color: '#b5e3ff', map: textures.softDot, size: 0.22, transparent: true, opacity: 0.78, depthWrite: false }));
     weatherPoints.visible = false; scene.add(weatherPoints);
 
-    // Seasonal drifting petals / pollen / autumn leaves / snow sparkles!
-    const sCount = 120, spos = new Float32Array(sCount * 3);
-    for (let i = 0; i < sCount; i++) { spos[i*3] = (Math.random() - 0.5) * 30; spos[i*3+1] = 0.5 + Math.random() * 7; spos[i*3+2] = (Math.random() - 0.5) * 22; }
+    // Seasonal drifting petals / golden pollen / autumn leaves (soft circular sprites!)
+    const sCount = 90, spos = new Float32Array(sCount * 3);
+    for (let i = 0; i < sCount; i++) { spos[i*3] = (Math.random() - 0.5) * 34; spos[i*3+1] = 0.6 + Math.random() * 7; spos[i*3+2] = (Math.random() - 0.5) * 26; }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(spos, 3));
-    seasonPoints = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#f9a8d4', size: 0.18, transparent: true, opacity: 0.78 }));
+    seasonPoints = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#ffe5a3', map: textures.softDot, size: 0.22, transparent: true, opacity: 0.55, depthWrite: false }));
     scene.add(seasonPoints);
 
-    // Night Fireflies
-    const fCount = 46, fpos = new Float32Array(fCount * 3);
-    for (let i = 0; i < fCount; i++) { fpos[i*3] = (Math.random() - 0.5) * 28; fpos[i*3+1] = 0.4 + Math.random() * 1.8; fpos[i*3+2] = (Math.random() - 0.5) * 18; }
+    // Night Fireflies (warm soft glowing orbs!)
+    const fCount = 54, fpos = new Float32Array(fCount * 3);
+    for (let i = 0; i < fCount; i++) { fpos[i*3] = (Math.random() - 0.5) * 32; fpos[i*3+1] = 0.4 + Math.random() * 2.2; fpos[i*3+2] = (Math.random() - 0.5) * 22; }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fpos, 3));
-    fireflyPoints = new THREE.Points(fg, new THREE.PointsMaterial({ color: '#ffea75', size: 0.2, transparent: true, opacity: 0 }));
+    fireflyPoints = new THREE.Points(fg, new THREE.PointsMaterial({ color: '#ffea75', map: textures.softDot, size: 0.34, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
     scene.add(fireflyPoints);
 
     // Bees near apiary
