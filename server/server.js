@@ -69,7 +69,10 @@ const VILLAGERS = [
   'Chann (Village Chef)',
   'Vanna (Bamboo Weaver)',
   'Mony (Terrace Keeper)',
-  'Srey (Orchard Tender)'
+  'Srey (Orchard Tender)',
+  'Kosal (Bamboo Cutter)',
+  'Nita (North Market)',
+  'Pich (Highland Elder)'
 ];
 
 function isGranaryItem(itemId) { return Boolean(CROPS[itemId]); }
@@ -192,7 +195,7 @@ function makeInitialFarm() {
     lastFishAt: 0,
     weather: 'sunny',
     weatherChangedAt: now,
-    npcHearts: { mira: 1, rowan: 1, tessa: 1, finn: 1, chann: 1, vanna: 1, mony: 1, srey: 1 },
+    npcHearts: { mira: 1, rowan: 1, tessa: 1, finn: 1, chann: 1, vanna: 1, mony: 1, srey: 1, kosal: 1, nita: 1, pich: 1 },
     tuktukLeavingUntil: 0,
     chat: [{ sys: true, text: 'Welcome to Jomka v3! Explore the expanded valley, 6 workshops, 8 villagers & Mekong fishing pier.', ts: now }]
   };

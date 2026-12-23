@@ -106,6 +106,39 @@
         greet:   'Try the Lemongrass Tea House right beside the orchard!',
         tip:     'Use the fast-travel buttons at top-right to jump across zones!'
       }
+    },
+    {
+      id: 'kosal', name: 'Kosal', role: 'Bamboo Cutter', icon: '🎋', color: '#2e8b57',
+      homeX: -24.0, homeZ: -48.0, patrol: [[-24.0,-48.0],[-20.0,-34.0],[-28.0,-58.0]], shortcut: 'shop', shortcutLabel: '🛒 Bamboo Shop',
+      lines: {
+        morning: 'The upper bamboo grove stretches far north into the hills!',
+        rain:    'Fresh monsoon rain makes bamboo shoots grow tall and strong.',
+        evening: 'The lanterns along the hillside hamlet look peaceful at dusk.',
+        greet:   'Walk straight north from the Lotus Pond to explore our hillside!',
+        tip:     'Grab Bamboo Bundles from the Shop to weave extra baskets!'
+      }
+    },
+    {
+      id: 'nita', name: 'Nita', role: 'North Market', icon: '🏮', color: '#d44c3d',
+      homeX: 4.0, homeZ: -56.0, patrol: [[4.0,-56.0],[-2.0,-54.0],[10.0,-58.0]], shortcut: 'market', shortcutLabel: '🏪 Open Market',
+      lines: {
+        morning: 'Welcome to the grand North Market Town — bustling all morning!',
+        rain:    'Warm Lemongrass Tea keeps traders happy under the awnings.',
+        evening: 'Our market square glows under golden lanterns every sunset!',
+        greet:   'Follow the grand center avenue all the way up from your farm!',
+        tip:     'Deliver large Village Orders for huge Riel & XP rewards!'
+      }
+    },
+    {
+      id: 'pich', name: 'Pich', role: 'Highland Elder', icon: '🏔️', color: '#4d6ea8',
+      homeX: 34.0, homeZ: -54.0, patrol: [[34.0,-54.0],[28.0,-46.0],[40.0,-58.0]], shortcut: 'orders', shortcutLabel: '🚚 Order Board',
+      lines: {
+        morning: 'From Highland Kampong you can see the whole valley below!',
+        rain:    'The Cardamom Hills catch every cool breeze off the fields.',
+        evening: 'Fireflies gather across the highland rice terraces at dusk.',
+        greet:   'Welcome north to Highland Kampong! Plenty of land to explore.',
+        tip:     'Try spinning the Bonus Wheel for free coins, gems & Mango Lassi!'
+      }
     }
   ];
 
@@ -141,9 +174,9 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#66c4ff');
-  scene.fog = new THREE.Fog('#c2e8c8', 78, 175);
+  scene.fog = new THREE.Fog('#c2e8c8', 105, 240);
 
-  const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 320);
+  const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 420);
   let camTarget = new THREE.Vector3(-0.8, 0, -0.4);
   let camGoal = null;
   let camZoom = 38;
@@ -319,13 +352,13 @@
   dctx.fillStyle = dg; dctx.fillRect(0, 0, 64, 64);
   const softDot = new THREE.CanvasTexture(dotCanvas);
 
-  // MASSIVE 360x360 Vibrant Sunlit Hay Day Meadow!
-  meadowTex.repeat.set(36, 36);
+  // MASSIVE 420x420 Vibrant Sunlit Hay Day Valley extending DEEPLY FORWARD (-Z to -96)!
+  meadowTex.repeat.set(42, 42);
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(360, 360),
+    new THREE.PlaneGeometry(420, 420),
     new THREE.MeshStandardMaterial({ map: meadowTex, color: '#ffffff', roughness: 0.92, metalness: 0.0 })
   );
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+  ground.rotation.x = -Math.PI / 2; ground.position.z = -30; ground.receiveShadow = true;
   scene.add(ground);
 
   // East Kampong Village courtyard
@@ -349,19 +382,67 @@
   );
   plaza3.rotation.x = -Math.PI / 2; plaza3.position.set(-34.0, 0.024, -4.0); scene.add(plaza3);
 
-  // Main E-W warm golden dirt road stretching across the whole 360m valley
+  // NEW FORWARD (-Z) VILLAGE COURTYARDS!
+  const plazaNorth = new THREE.Mesh(
+    new THREE.PlaneGeometry(30, 22),
+    new THREE.MeshStandardMaterial({ map: plazaTex, transparent: true, roughness: 0.94, depthWrite: false })
+  );
+  plazaNorth.rotation.x = -Math.PI / 2; plazaNorth.position.set(4.0, 0.024, -56.0); scene.add(plazaNorth);
+
+  const plazaHighland = new THREE.Mesh(
+    new THREE.PlaneGeometry(26, 20),
+    new THREE.MeshStandardMaterial({ map: plazaTex, transparent: true, roughness: 0.94, depthWrite: false })
+  );
+  plazaHighland.rotation.x = -Math.PI / 2; plazaHighland.position.set(34.0, 0.024, -54.0); scene.add(plazaHighland);
+
+  const plazaNW = new THREE.Mesh(
+    new THREE.PlaneGeometry(22, 16),
+    new THREE.MeshStandardMaterial({ map: plazaTex, transparent: true, roughness: 0.94, depthWrite: false })
+  );
+  plazaNW.rotation.x = -Math.PI / 2; plazaNW.position.set(-24.0, 0.024, -50.0); scene.add(plazaNW);
+
+  // Main E-W warm golden dirt road stretching across the valley
   const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(210, 4.0),
+    new THREE.PlaneGeometry(240, 4.0),
     new THREE.MeshStandardMaterial({ map: roadTexH, transparent: true, roughness: 0.95, depthWrite: false })
   );
   road.rotation.x = -Math.PI / 2; road.position.set(4, 0.028, 7.2); road.receiveShadow = true; scene.add(road);
 
-  // North scenic cross-path to Golden Rice Terraces & Village
+  // Upper E-W Grand Northern Boulevard linking NW Hamlet <-> North Market Town <-> Highland Kampong!
+  const roadNorthEW = new THREE.Mesh(
+    new THREE.PlaneGeometry(92, 4.0),
+    new THREE.MeshStandardMaterial({ map: roadTexH, transparent: true, roughness: 0.95, depthWrite: false })
+  );
+  roadNorthEW.rotation.x = -Math.PI / 2; roadNorthEW.position.set(6, 0.027, -54.0); scene.add(roadNorthEW);
+
+  // Mid-North Crossroad connecting upper rice terraces!
+  const roadMidEW = new THREE.Mesh(
+    new THREE.PlaneGeometry(86, 3.6),
+    new THREE.MeshStandardMaterial({ map: roadTexH, transparent: true, roughness: 0.95, depthWrite: false })
+  );
+  roadMidEW.rotation.x = -Math.PI / 2; roadMidEW.position.set(6, 0.026, -28.0); scene.add(roadMidEW);
+
+  // 3 GRAND NORTHBOUND (-Z) AVENUES matching your 3 forward arrows!
+  // 1) Center Avenue: Farmstead straight north through terraces to North Market Town & Lookout
   const roadN = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.6, 36),
+    new THREE.PlaneGeometry(4.0, 82),
     new THREE.MeshStandardMaterial({ map: roadTexV, transparent: true, roughness: 0.95, depthWrite: false })
   );
-  roadN.rotation.x = -Math.PI / 2; roadN.position.set(13.0, 0.026, -10.0); roadN.receiveShadow = true; scene.add(roadN);
+  roadN.rotation.x = -Math.PI / 2; roadN.position.set(13.0, 0.026, -33.0); roadN.receiveShadow = true; scene.add(roadN);
+
+  // 2) West Avenue: Lotus Pond straight north to NW Bamboo Hamlet
+  const roadNW = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.6, 62),
+    new THREE.MeshStandardMaterial({ map: roadTexV, transparent: true, roughness: 0.95, depthWrite: false })
+  );
+  roadNW.rotation.x = -Math.PI / 2; roadNW.position.set(-22.0, 0.026, -35.0); scene.add(roadNW);
+
+  // 3) East Avenue: Kampong Village straight north to Highland Kampong
+  const roadNE = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.6, 66),
+    new THREE.MeshStandardMaterial({ map: roadTexV, transparent: true, roughness: 0.95, depthWrite: false })
+  );
+  roadNE.rotation.x = -Math.PI / 2; roadNE.position.set(32.0, 0.026, -34.0); scene.add(roadNE);
 
   // Diagonal road connecting East Village to North-East Hamlet
   const roadHamlet = new THREE.Mesh(
@@ -505,7 +586,7 @@
   const pollenPts = new THREE.Points(pollenGeo, new THREE.PointsMaterial({ color: '#fff2a6', map: softDot, size: 0.34, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(pollenPts);
 
-  // Expanded North Golden Rice Terrace Valley (20 sweeping golden rice beds!)
+  // Expanded TWO-TIER Golden Rice Terrace Valley (32 sweeping golden rice beds stretching north!)
   const paddySoil = new THREE.MeshStandardMaterial({ color: '#9c6c34', roughness: 0.92 });
   const paddyGold = new THREE.MeshStandardMaterial({ map: paddyGoldTex, color: '#ffffff', roughness: 0.80 });
   for (let gx = 0; gx < 10; gx++) {
@@ -519,23 +600,35 @@
       }
     }
   }
+  // Upper Tier 2 Golden Rice Terraces (north of mid-road, z = -34..-40!)
+  for (let gx = 0; gx < 6; gx++) {
+    for (let gz = 0; gz < 2; gz++) {
+      const fx = -12 + gx * 5.4 + (gx >= 4 ? 10 : 0), fz = -34.5 - gz * 5.2;
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.16, 3.9), paddySoil);
+      bed.position.set(fx, 0.07, fz); bed.receiveShadow = true; scene.add(bed);
+      for (let rr = -1; rr <= 1; rr++) {
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.38, 0.92), paddyGold);
+        ridge.position.set(fx, 0.28, fz + rr * 1.12); ridge.castShadow = true; ridge.receiveShadow = true; scene.add(ridge);
+      }
+    }
+  }
 
-  // Rolling lush distant Cardamom Hills encircling the expanded 360x360 valley
+  // Rolling lush distant Cardamom Hills pushed WAY back to z = -102 so the whole forward valley opens wide!
   const hillMat = new THREE.MeshStandardMaterial({ color: '#4cb030', roughness: 0.94 });
-  for (let i = -8; i <= 8; i++) {
-    const h = new THREE.Mesh(new THREE.SphereGeometry(12 + (Math.abs(i) % 3) * 4, 14, 10), hillMat);
-    h.scale.set(1.8, 0.56, 1.0); h.position.set(i * 18, -1.6, -48 - (Math.abs(i) % 2) * 6);
+  for (let i = -9; i <= 9; i++) {
+    const h = new THREE.Mesh(new THREE.SphereGeometry(16 + (Math.abs(i) % 3) * 4, 14, 10), hillMat);
+    h.scale.set(1.8, 0.56, 1.0); h.position.set(i * 20, -2.0, -104 - (Math.abs(i) % 2) * 8);
     scene.add(h);
   }
-  for (let j = -1; j <= 1; j++) {
-    const hw = new THREE.Mesh(new THREE.SphereGeometry(14, 14, 10), hillMat);
-    hw.scale.set(1.2, 0.5, 1.6); hw.position.set(-72, -1.5, j * 22 - 12); scene.add(hw);
-    const he = new THREE.Mesh(new THREE.SphereGeometry(14, 14, 10), hillMat);
-    he.scale.set(1.2, 0.5, 1.6); he.position.set(78, -1.5, j * 22 - 12); scene.add(he);
+  for (let j = -2; j <= 1; j++) {
+    const hw = new THREE.Mesh(new THREE.SphereGeometry(16, 14, 10), hillMat);
+    hw.scale.set(1.2, 0.5, 1.8); hw.position.set(-82, -1.8, j * 28 - 22); scene.add(hw);
+    const he = new THREE.Mesh(new THREE.SphereGeometry(16, 14, 10), hillMat);
+    he.scale.set(1.2, 0.5, 1.8); he.position.set(88, -1.8, j * 28 - 22); scene.add(he);
   }
 
-  // Fluffy drifting cartoon clouds high above
-  const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72 });
+  // Fluffy drifting clouds high overhead (never blocking zoomed-out valley view!)
+  const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.36, depthWrite: false });
   const clouds = [];
   for (let i = 0; i < 8; i++) {
     const cg = new THREE.Group();
@@ -543,7 +636,7 @@
       const puff = new THREE.Mesh(new THREE.SphereGeometry(2.2 + (j === 1 ? 0.9 : 0), 10, 8), cloudMat);
       puff.scale.set(1.4, 0.5, 1.0); puff.position.set((j - 1) * 2.2, j === 1 ? 0.5 : 0, 0); cg.add(puff);
     }
-    cg.position.set(-45 + i * 14, 19 + (i % 3) * 2.5, -18 + (i % 2) * 14);
+    cg.position.set(-60 + i * 18, 38 + (i % 3) * 3.5, -52 + (i % 2) * 26);
     scene.add(cg); clouds.push(cg);
   }
 
@@ -568,6 +661,10 @@
   }
   addLantern(14.5, 4.5); addLantern(22.5, 4.5); addLantern(30.0, 4.5);
   addLantern(-4.5, 9.2); addLantern(-8.5, 9.2); addLantern(14.5, -6.5);
+  // Forward Valley Lanterns illuminating the 3 northbound districts!
+  addLantern(-2.0, -52.0); addLantern(10.0, -52.0); addLantern(4.0, -61.0);
+  addLantern(28.0, -50.0); addLantern(39.0, -50.0); addLantern(-24.0, -45.0);
+  addLantern(11.0, -32.0); addLantern(15.0, -42.0);
 
   // Weather Rain, Fireflies & Bakery Chimney Smoke!
   const rainCount = 700, rPos = new Float32Array(rainCount * 3);
@@ -655,7 +752,11 @@
     [11.2,-2.6],[11.5,1.8],[11.4,4.2],[15.6,-3.8],[15.8,-7.2],[20.5,-6.8],[24.5,-6.8],
     [29.8,-2.8],[29.5,5.2],[24.2,5.0],[19.5,4.8],[16.8,5.2],[-14.2,1.2],[-15.2,-2.2],
     [-16.2,4.8],[-11.5,5.4],[-9.5,5.2],[-4.2,5.2],[1.8,5.2],[3.6,5.2],[-16.8,0.8],
-    [-24.2,-2.8],[-23.5,3.5],[-18.0,-5.5],[8.5,-10.5],[2.5,-10.8],[17.2,8.7],[25.5,8.7]
+    [-24.2,-2.8],[-23.5,3.5],[-18.0,-5.5],[8.5,-10.5],[2.5,-10.8],[17.2,8.7],[25.5,8.7],
+    // Forward Valley hedges & blossoming shrubs!
+    [-18,-32],[-26,-36],[-28,-44],[-16,-48],[-10,-46],[-4,-48],[10,-46],[18,-48],
+    [24,-44],[26,-32],[38,-38],[42,-44],[40,-60],[26,-62],[12,-64],[-4,-64],
+    [-18,-62],[-30,-60],[6,-70],[22,-70],[-12,-70],[34,-68]
   ];
   loadGlb('bush_cozy').then(m => {
     if (!m) return;
@@ -700,17 +801,24 @@
     scene.add(fg);
   }
 
-  // East Kampong Village (6 houses), North-East Hamlet (4 houses) & West Orchard Hamlet (2 houses) = 12 Village Stilt Houses!
+  // 25 Village Stilt Houses across 6 Connected Districts (expanding deeply forward to z = -66!)
   loadGlb('village_house_cozy').then(m => {
     if (!m) return;
     const homes = [
-      // East Kampong Village
+      // East Kampong Village (6)
       [17.5, -5.2, 0.08], [26.8, -5.0, -0.18], [28.5, 2.0, -1.4],
       [22.4, -7.8, 0.02], [17.8, 3.6, 2.8], [26.2, 3.8, 3.0],
-      // North-East Hamlet
+      // North-East Hamlet (4)
       [37.2, -17.5, 0.12], [45.8, -17.2, -0.22], [46.5, -10.5, -1.45], [37.5, -10.8, 1.55],
-      // West Orchard Hamlet
-      [-31.0, -6.5, 0.35], [-37.5, -2.5, 1.1]
+      // West Orchard Hamlet (2)
+      [-31.0, -6.5, 0.35], [-37.5, -2.5, 1.1],
+      // NEW North-West Bamboo Hamlet (3)
+      [-28.5, -47.0, 0.25], [-20.0, -56.0, -0.15], [-30.0, -55.0, 0.55],
+      // NEW Grand North Market Town (4)
+      [-4.0, -62.5, 0.05], [4.5, -63.5, 0.0], [11.5, -62.0, -0.2], [-6.5, -51.5, 1.4],
+      // NEW Highland Kampong (6)
+      [27.5, -59.0, 0.12], [34.5, -61.5, 0.0], [41.5, -58.5, -0.25],
+      [42.0, -49.5, -1.4], [26.5, -48.5, 1.5], [36.0, -35.5, 0.1]
     ];
     homes.forEach(([x, z, ry]) => {
       const h = m.clone(); h.position.set(x, 0, z); h.rotation.y = ry; h.scale.setScalar(1.18);
@@ -720,9 +828,24 @@
   });
   loadGlb('village_well_cozy').then(m => {
     if (!m) return;
-    [[22.5, -0.8], [42.0, -14.0], [-34.0, -4.0]].forEach(([wx, wz]) => {
+    [[22.5, -0.8], [42.0, -14.0], [-34.0, -4.0], [4.0, -56.0], [34.0, -54.0], [-24.0, -50.0]].forEach(([wx, wz]) => {
       const w = m.clone(); w.position.set(wx, 0, wz); w.scale.setScalar(1.18); addContactShadow(w, 1.2); scene.add(w);
     });
+  });
+
+  // Upper Forward Landmarks: North Market Stalls, Upper Barn & Scenic Windmill!
+  loadGlb('market_stall').then(m => {
+    if (!m) return;
+    [[-1.0, -52.5, 0.0], [8.5, -52.5, 0.0]].forEach(([mx, mz, ry]) => {
+      const st = m.clone(); st.position.set(mx, 0, mz); st.rotation.y = ry; st.scale.setScalar(1.12);
+      addContactShadow(st, 1.7); makeClickable(st, { type: 'market' }); scene.add(st);
+    });
+  });
+  loadGlb('rice_mill').then(m => {
+    if (!m) return; const wm = m.clone(); wm.position.set(17.5, 0, -46.0); wm.scale.setScalar(1.15); addContactShadow(wm, 1.6); scene.add(wm);
+  });
+  loadGlb('khmer_barn').then(m => {
+    if (!m) return; const kb = m.clone(); kb.position.set(-13.5, 0, -47.0); kb.scale.setScalar(1.05); addContactShadow(kb, 2.1); makeClickable(kb, { type: 'barn' }); scene.add(kb);
   });
 
   // Clickable River Fishing Pier & Floating Sampan Boat!
@@ -744,14 +867,18 @@
   });
   loadGlb('crop_rice_bundle').then(m => { cropMeshTemplates.rice = m; });
 
-  // Lush expanded palm grove framing all 4 zones of the 360×360 valley!
+  // Lush expanded palm grove framing ALL districts straight forward to z = -78!
   loadGlb('sugar_palm_cozy').then(m => {
     if (!m) return;
     const spots = [
       [-16.5,-9.5],[-22,-7.5],[-26,-3],[-27,4],[-24,8.6],[-18,8.6],
       [-28,-12],[-19,-17],[-6,-24],[8,-24],[20,-20],[32,-12],[34,-2],[35,6],[33,8.2],[14,-11],
       [-39,-10],[-43,-2],[-42,5],[-34,4],[-30,-18],[-18,-26],[4,-27],[28,-25],
-      [35,-24],[49,-23],[54,-14],[52,-4],[46,-1],[42,7.5],[38,-28],[-48,-18]
+      [35,-24],[49,-23],[54,-14],[52,-4],[46,-1],[42,7.5],[38,-28],[-48,-18],
+      // Forward North Valley Palm Groves!
+      [-36,-38],[-34,-48],[-38,-60],[-26,-66],[-16,-60],[-14,-35],
+      [-8,-70],[0,-74],[10,-72],[18,-68],[24,-66],[32,-70],
+      [44,-68],[50,-58],[50,-42],[44,-34],[22,-42],[18,-56]
     ];
     for (const [x, z] of spots) {
       const p = m.clone();
@@ -935,7 +1062,7 @@
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {
       const arr = [...touches.values()]; const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
-      if (lastPinch > 0) { camZoom = Math.max(14, Math.min(62, camZoom - (d - lastPinch) * 0.06)); updateCamera(); }
+      if (lastPinch > 0) { camZoom = Math.max(14, Math.min(72, camZoom - (d - lastPinch) * 0.06)); updateCamera(); }
       lastPinch = d; return;
     }
     if (!dragging || titleActive || introActive) return;
@@ -943,8 +1070,8 @@
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) moved = true;
     if (moved) {
       camGoal = null;
-      camTarget.x = Math.max(-56, Math.min(60, camTarget.x - dx * 0.038));
-      camTarget.z = Math.max(-44, Math.min(24, camTarget.z - dy * 0.038));
+      camTarget.x = Math.max(-56, Math.min(60, camTarget.x - dx * 0.042));
+      camTarget.z = Math.max(-82, Math.min(24, camTarget.z - dy * 0.042));
       updateCamera();
     }
     lastX = e.clientX; lastY = e.clientY;
@@ -956,7 +1083,7 @@
   });
   canvas.addEventListener('wheel', (e) => {
     if (titleActive || introActive) return;
-    camZoom = Math.max(14, Math.min(62, camZoom + e.deltaY * 0.02)); updateCamera();
+    camZoom = Math.max(14, Math.min(72, camZoom + e.deltaY * 0.02)); updateCamera();
   }, { passive: true });
   window.addEventListener('keydown', (e) => {
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
@@ -1009,7 +1136,7 @@
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt = new THREE.Vector3();
     if (raycaster.ray.intersectPlane(plane, pt)) {
       const av = avatarGroups.get(myId);
-      if (av) { av.tx = Math.max(-52, Math.min(56, pt.x)); av.tz = Math.max(-36, Math.min(13, pt.z)); }
+      if (av) { av.tx = Math.max(-52, Math.min(56, pt.x)); av.tz = Math.max(-78, Math.min(13, pt.z)); }
     }
   }
 
@@ -1323,12 +1450,14 @@
   document.getElementById('btnSpin').onclick = () => { if (S) S.quest(); send({ type: 'lucky_spin' }); };
   document.getElementById('btnSettingsTop').onclick = () => openModal('settings');
   const ZONES = {
-    farm:    { x: -1.5, z: -1.2, zoom: 38 },
-    fields:  { x: -3.0, z: -17.0, zoom: 40 },
-    village: { x: 22.5, z: -1.2, zoom: 34 },
-    hamlet:  { x: 42.0, z: -14.0, zoom: 34 },
-    orchard: { x: -29.0, z: -4.0, zoom: 36 },
-    pier:    { x: -6.5, z: 9.8, zoom: 28 }
+    farm:     { x: -1.5, z: -1.2, zoom: 38 },
+    fields:   { x: -3.0, z: -26.0, zoom: 44 },
+    north:    { x:  4.0, z: -55.0, zoom: 42 },
+    highland: { x: 34.0, z: -53.0, zoom: 40 },
+    village:  { x: 22.5, z: -1.2, zoom: 34 },
+    hamlet:   { x: 42.0, z: -14.0, zoom: 34 },
+    orchard:  { x: -26.0, z: -42.0, zoom: 40 },
+    pier:     { x: -6.5, z: 9.8, zoom: 28 }
   };
   document.querySelectorAll('.zone-btn').forEach(btn => {
     btn.onclick = () => {
@@ -1368,8 +1497,8 @@
       camZoom = 31 + Math.sin(flyAngle * 1.4) * 3;
       updateCamera();
     } else if (!introActive) {
-      const spd = 16 * dt;
-      if (keys['KeyW'] || keys['ArrowUp']) { camGoal = null; camTarget.z = Math.max(-44, camTarget.z - spd); }
+      const spd = 18 * dt;
+      if (keys['KeyW'] || keys['ArrowUp']) { camGoal = null; camTarget.z = Math.max(-82, camTarget.z - spd); }
       if (keys['KeyS'] || keys['ArrowDown']) { camGoal = null; camTarget.z = Math.min(24, camTarget.z + spd); }
       if (keys['KeyA'] || keys['ArrowLeft']) { camGoal = null; camTarget.x = Math.max(-56, camTarget.x - spd); }
       if (keys['KeyD'] || keys['ArrowRight']) { camGoal = null; camTarget.x = Math.min(60, camTarget.x + spd); }
@@ -1547,6 +1676,9 @@
       projectLabel(22.5, 2.4, -0.8, 'Kampong Village', 'zone-tag');
       projectLabel(42.0, 2.4, -14.0, 'North-East Hamlet', 'zone-tag');
       projectLabel(-34.0, 2.4, -4.0, 'West Orchard Hamlet', 'zone-tag');
+      projectLabel(4.0, 2.6, -56.0, 'North Market Town', 'zone-tag');
+      projectLabel(34.0, 2.6, -54.0, 'Highland Kampong', 'zone-tag');
+      projectLabel(-24.0, 2.6, -50.0, 'Bamboo Hillside Hamlet', 'zone-tag');
       projectLabel(-20.0, 2.0, 0.5, 'Lotus Pond', 'zone-tag');
       projectLabel(-6.5, 2.2, 12.2, '🎣 Fishing Pier', '');
       projectLabel(-3.5, 2.2, -16.0, 'Golden Rice Valley', 'zone-tag');
