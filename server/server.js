@@ -1,12 +1,12 @@
 /**
- * Kampong Day — Authoritative Shared-Session Multiplayer Server (JUPE STUDIO)
- * Everyone in the same Room Code (default: "KAMPONG") farms TOGETHER in ONE live session:
- *  - Shared farm plots (planting, growing, harvesting sync instantly!)
- *  - Shared production machines (Rice Mill, Bakery Oven)
- *  - Shared animals (Cows, Chickens)
- *  - Shared Roadside Market Stall (real player-to-player buying & selling!)
- *  - Shared Daily Quest Board & Delivery Tuk-Tuk orders
- *  - Live moving farmer avatars, waving & village chat!
+ * Jomka — Authoritative Shared-Session Multiplayer Server
+ * Theme: Cambodian Countryside Farming
+ *  - 6 Crops (Granary / Silo): sticky_rice, sugar_palm, mango, coconut, chili, lemongrass
+ *  - 3 Livestock (Stilt Barn): water_buffalo (milk), native_chicken (eggs), duck (duck eggs)
+ *  - 4 Production Buildings w/ sequential real-time Unix-timestamp queues & unlockable slots:
+ *      rice_mill, sugar_boiler, village_kitchen (sticky rice w/ mango, chili paste, coconut sweets), bamboo_workshop
+ *  - Separate Granary (Silo) & Stilt Barn capacity limits + upgrades
+ *  - 3 level-scaled Villager Order Board requests + Tuk-Tuk delivery + Shared Roadside Market
  */
 const fs = require('fs');
 const path = require('path');
@@ -19,102 +19,170 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const SAVE_PATH = process.env.ROOM_SAVE_PATH || path.join(__dirname, 'rooms-save.json');
 
 const CROPS = {
-  rice:   { id: 'rice',   name: 'Jasmine Rice', icon: '🌾', seedCost: 8,  sell: 22, growSec: 16, xp: 8 },
-  bean:   { id: 'bean',   name: 'Mung Bean',    icon: '🫘', seedCost: 12, sell: 32, growSec: 22, xp: 11 },
-  corn:   { id: 'corn',   name: 'Kampot Corn',  icon: '🌽', seedCost: 16, sell: 42, growSec: 28, xp: 14 },
-  chili:  { id: 'chili',  name: 'Red Chili',    icon: '🌶️', seedCost: 22, sell: 58, growSec: 34, xp: 18 },
-  lotus:  { id: 'lotus',  name: 'Sacred Lotus', icon: '🪷', seedCost: 28, sell: 76, growSec: 40, xp: 24 },
-  sugar:  { id: 'sugar',  name: 'Sugar Cane',   icon: '🎋', seedCost: 34, sell: 92, growSec: 46, xp: 28 }
+  sticky_rice: { id: 'sticky_rice', name: 'Sticky Rice', icon: '🌾', category: 'crop', seedCost: 8,  sell: 18, growSec: 18, xp: 8,  unlockLevel: 1 },
+  sugar_palm:  { id: 'sugar_palm',  name: 'Sugar Palm',  icon: '🌴', category: 'crop', seedCost: 12, sell: 28, growSec: 28, xp: 12, unlockLevel: 1 },
+  mango:       { id: 'mango',       name: 'Mango',       icon: '🥭', category: 'crop', seedCost: 16, sell: 36, growSec: 34, xp: 15, unlockLevel: 2 },
+  coconut:     { id: 'coconut',     name: 'Coconut',     icon: '🥥', category: 'crop', seedCost: 18, sell: 42, growSec: 40, xp: 18, unlockLevel: 2 },
+  chili:       { id: 'chili',       name: 'Chili',       icon: '🌶️', category: 'crop', seedCost: 14, sell: 32, growSec: 24, xp: 14, unlockLevel: 1 },
+  lemongrass:  { id: 'lemongrass',  name: 'Lemongrass',  icon: '🌿', category: 'crop', seedCost: 11, sell: 26, growSec: 22, xp: 11, unlockLevel: 1 }
 };
 
 const GOODS = {
-  flour:  { id: 'flour',  name: 'Rice Flour',   icon: '🥡', sell: 55,  xp: 16, input: 'rice',  qty: 2, sec: 18 },
-  cake:   { id: 'cake',   name: 'Num Ansom',    icon: '🍰', sell: 135, xp: 34, input: 'flour', qty: 1, sec: 26 },
-  egg:    { id: 'egg',    name: 'Farm Egg',     icon: '🥚', sell: 36,  xp: 12, sec: 25 },
-  milk:   { id: 'milk',   name: 'Fresh Milk',   icon: '🥛', sell: 68,  xp: 20, sec: 35 }
+  // Animal goods (Stilt Barn)
+  buffalo_milk:      { id: 'buffalo_milk',      name: 'Buffalo Milk',        icon: '🥛', category: 'animal',   sell: 68,  xp: 20, sec: 35, feed: 'sticky_rice', unlockLevel: 1 },
+  chicken_egg:       { id: 'chicken_egg',       name: 'Chicken Egg',         icon: '🥚', category: 'animal',   sell: 36,  xp: 12, sec: 25, feed: 'sticky_rice', unlockLevel: 1 },
+  duck_egg:          { id: 'duck_egg',          name: 'Duck Egg',            icon: '🥚', category: 'animal',   sell: 48,  xp: 16, sec: 30, feed: 'lemongrass',  unlockLevel: 2 },
+  // Materials (Stilt Barn)
+  bamboo:            { id: 'bamboo',            name: 'Bamboo',              icon: '🎋', category: 'material', sell: 20,  xp: 6,  buyCost: 10, unlockLevel: 1 },
+  rice_flour:        { id: 'rice_flour',        name: 'Rice Flour',          icon: '🥡', category: 'material', sell: 52,  xp: 16, unlockLevel: 1 },
+  palm_sugar:        { id: 'palm_sugar',        name: 'Palm Sugar',          icon: '🍯', category: 'material', sell: 72,  xp: 22, unlockLevel: 1 },
+  // Crafted goods (Stilt Barn)
+  mango_sticky_rice: { id: 'mango_sticky_rice', name: 'Sticky Rice w/ Mango',icon: '🍚', category: 'crafted',  sell: 145, xp: 36, unlockLevel: 2 },
+  chili_paste:       { id: 'chili_paste',       name: 'Chili Paste',         icon: '🫙', category: 'crafted',  sell: 118, xp: 30, unlockLevel: 1 },
+  coconut_sweets:    { id: 'coconut_sweets',    name: 'Coconut Sweets',      icon: '🍬', category: 'crafted',  sell: 155, xp: 38, unlockLevel: 2 },
+  bamboo_basket:     { id: 'bamboo_basket',     name: 'Bamboo Basket',       icon: '🧺', category: 'crafted',  sell: 95,  xp: 25, unlockLevel: 1 }
+};
+
+const RECIPES = {
+  mill_flour:          { id: 'mill_flour',          name: 'Rice Flour',           building: 'rice_mill',       ingredients: { sticky_rice: 2 },                    output: 'rice_flour',        outputCount: 1, sec: 18, unlockLevel: 1 },
+  boil_sugar:          { id: 'boil_sugar',          name: 'Palm Sugar',           building: 'sugar_boiler',    ingredients: { sugar_palm: 2 },                     output: 'palm_sugar',        outputCount: 1, sec: 24, unlockLevel: 1 },
+  cook_mango_rice:     { id: 'cook_mango_rice',     name: 'Sticky Rice w/ Mango', building: 'village_kitchen', ingredients: { sticky_rice: 2, mango: 1, coconut: 1 }, output: 'mango_sticky_rice', outputCount: 1, sec: 30, unlockLevel: 2 },
+  cook_chili_paste:    { id: 'cook_chili_paste',    name: 'Chili Paste',          building: 'village_kitchen', ingredients: { chili: 2, lemongrass: 1 },           output: 'chili_paste',       outputCount: 1, sec: 22, unlockLevel: 1 },
+  cook_coconut_sweets: { id: 'cook_coconut_sweets', name: 'Coconut Sweets',       building: 'village_kitchen', ingredients: { coconut: 2, palm_sugar: 1 },         output: 'coconut_sweets',    outputCount: 1, sec: 28, unlockLevel: 2 },
+  weave_basket:        { id: 'weave_basket',        name: 'Bamboo Basket',        building: 'bamboo_workshop', ingredients: { bamboo: 2 },                         output: 'bamboo_basket',     outputCount: 1, sec: 20, unlockLevel: 1 }
 };
 
 const ALL_ITEMS = { ...CROPS, ...GOODS };
 
+const VILLAGERS = [
+  'Bopha (Lotus Seller)',
+  'Sokha (Market Elder)',
+  'Dara (Rice Farmer)',
+  'Rith (Bamboo Weaver)',
+  'Chann (Village Chef)'
+];
+
+function isGranaryItem(itemId) {
+  return Boolean(CROPS[itemId]);
+}
+function getGranaryUsed(farm) {
+  let sum = 0;
+  for (const [k, v] of Object.entries(farm.barn || {})) if (isGranaryItem(k)) sum += Number(v) || 0;
+  return sum;
+}
+function getBarnUsed(farm) {
+  let sum = 0;
+  for (const [k, v] of Object.entries(farm.barn || {})) if (!isGranaryItem(k) && ALL_ITEMS[k]) sum += Number(v) || 0;
+  return sum;
+}
+function canStore(farm, itemId, qty) {
+  if (isGranaryItem(itemId)) return getGranaryUsed(farm) + qty <= (farm.granaryCapacity || 50);
+  return getBarnUsed(farm) + qty <= (farm.barnCapacity || 50);
+}
+function hasIngredients(farm, ingredients) {
+  for (const [k, q] of Object.entries(ingredients)) {
+    if ((farm.barn[k] || 0) < q) return false;
+  }
+  return true;
+}
+function deductIngredients(farm, ingredients) {
+  for (const [k, q] of Object.entries(ingredients)) {
+    farm.barn[k] = Math.max(0, (farm.barn[k] || 0) - q);
+  }
+}
+
+function makeOrder(level = 1) {
+  const pool = Object.values(ALL_ITEMS).filter(it => (it.unlockLevel || 1) <= level);
+  const pick = pool[Math.floor(Math.random() * pool.length)] || CROPS.sticky_rice;
+  const qty = 1 + Math.floor(Math.random() * Math.min(4, 1 + level));
+  const base = (pick.sell || 20) * qty;
+  return {
+    id: 'o' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+    customer: VILLAGERS[Math.floor(Math.random() * VILLAGERS.length)],
+    item: pick.id,
+    qty,
+    rewardCoins: Math.round(base * 1.4),
+    rewardXp: Math.round(Math.max(8, pick.xp || 10) * qty * 1.25)
+  };
+}
+
+function makeQuests() {
+  return [
+    { id: 'q1', title: 'Harvest 4 Sticky Rice',   target: 'sticky_rice', need: 4, have: 0, rewardCoins: 140, rewardXp: 40, rewardGems: 1, done: false },
+    { id: 'q2', title: 'Collect 2 Chicken Eggs',  target: 'chicken_egg', need: 2, have: 0, rewardCoins: 120, rewardXp: 35, rewardGems: 1, done: false },
+    { id: 'q3', title: 'Fulfill 1 Order Board',   target: 'order',       need: 1, have: 0, rewardCoins: 180, rewardXp: 50, rewardGems: 2, done: false }
+  ];
+}
+
 function makeInitialFarm() {
+  const now = Date.now();
+  const starterCropList = ['sticky_rice', 'sugar_palm', 'chili', 'lemongrass', 'mango', 'coconut'];
   const plots = [];
-  // 24 starter plots arranged in a crisp Hay Day 6x4 rectangle
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 6; c++) {
       const idx = r * 6 + c;
-      const planted = idx < 10;
+      const planted = idx < 12;
+      const cropId = starterCropList[idx % starterCropList.length];
       plots.push({
         id: `p${idx}`,
         x: -7.5 + c * 1.45,
         z: -1.5 + r * 1.45,
-        crop: planted ? (idx % 3 === 0 ? 'lotus' : 'rice') : null,
-        plantedAt: planted ? Date.now() - (idx % 2 === 0 ? 50000 : 6000) : 0,
-        growSec: planted ? (idx % 3 === 0 ? CROPS.lotus.growSec : CROPS.rice.growSec) : 0
+        crop: planted ? cropId : null,
+        plantedAt: planted ? now - (idx % 2 === 0 ? 55000 : 7000) : 0,
+        growSec: planted ? CROPS[cropId].growSec : 0
       });
     }
   }
   return {
+    schemaVersion: 2,
     day: 1,
-    coins: 450,
+    coins: 500,
     gems: 20,
     xp: 0,
     level: 1,
-    barn: { rice: 6, bean: 2, corn: 0, chili: 0, lotus: 2, sugar: 0, flour: 2, cake: 0, egg: 3, milk: 1 },
+    granaryCapacity: 50,
+    barnCapacity: 50,
+    barn: {
+      sticky_rice: 8, sugar_palm: 4, mango: 2, coconut: 2, chili: 4, lemongrass: 4,
+      bamboo: 6, rice_flour: 1, palm_sugar: 1,
+      buffalo_milk: 1, chicken_egg: 2, duck_egg: 1,
+      mango_sticky_rice: 0, chili_paste: 0, coconut_sweets: 0, bamboo_basket: 0
+    },
     plots,
     machines: [
-      { id: 'mill1', type: 'mill', name: 'Rice Mill', x: -6.2, z: -6.8, job: null, ready: null },
-      { id: 'oven1', type: 'oven', name: 'Bakery Oven', x: -2.2, z: -6.8, job: null, ready: null }
+      { id: 'rice_mill',       type: 'rice_mill',       name: 'Rice Mill',               x: -7.8, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] },
+      { id: 'sugar_boiler',    type: 'sugar_boiler',    name: 'Sugar Palm Boiler',       x: -4.2, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] },
+      { id: 'village_kitchen', type: 'village_kitchen', name: 'Village Kitchen',         x: -0.6, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] },
+      { id: 'bamboo_workshop', type: 'bamboo_workshop', name: 'Bamboo Weaving Workshop', x:  3.0, z: -6.8, unlockedSlots: 2, maxSlots: 6, queue: [], ready: [] }
     ],
     animals: [
-      { id: 'cow1', type: 'cow', x: 5.8, z: -2.2, readyAt: Date.now() - 1000 },
-      { id: 'chk1', type: 'chicken', x: 7.4, z: 1.5, readyAt: Date.now() - 1000 },
-      { id: 'chk2', type: 'chicken', x: 8.6, z: 2.3, readyAt: Date.now() + 18000 }
+      { id: 'buf1', type: 'water_buffalo',  x: 5.8, z: -2.2, fed: true,  readyAt: now - 1000 },
+      { id: 'chk1', type: 'native_chicken', x: 7.5, z:  1.4, fed: true,  readyAt: now - 1000 },
+      { id: 'duk1', type: 'duck',           x: 8.8, z:  2.2, fed: false, readyAt: 0 }
     ],
     market: [
-      { slot: 0, item: 'rice', qty: 3, price: 60, seller: 'Bopha (NPC)', ts: Date.now() },
-      { slot: 1, item: 'egg', qty: 2, price: 70, seller: 'Dara (NPC)', ts: Date.now() },
+      { slot: 0, item: 'sticky_rice', qty: 3, price: 54, seller: 'Bopha (NPC)', ts: now },
+      { slot: 1, item: 'chicken_egg', qty: 2, price: 72, seller: 'Dara (NPC)',  ts: now },
       { slot: 2, item: null, qty: 0, price: 0, seller: '' },
       { slot: 3, item: null, qty: 0, price: 0, seller: '' },
       { slot: 4, item: null, qty: 0, price: 0, seller: '' },
       { slot: 5, item: null, qty: 0, price: 0, seller: '' }
     ],
     quests: makeQuests(),
-    order: makeOrder(),
+    orders: [makeOrder(1), makeOrder(1), makeOrder(1)],
+    order: makeOrder(1),
     decor: [
       { id: 'd1', type: 'palm', x: -11.5, z: -8.5 },
-      { id: 'd2', type: 'palm', x: -9.8, z: 5.2 },
-      { id: 'd3', type: 'palm', x: 11.4, z: -7.0 },
-      { id: 'd4', type: 'palm', x: 10.6, z: 5.0 }
+      { id: 'd2', type: 'palm', x: -9.8,  z:  5.2 },
+      { id: 'd3', type: 'palm', x:  11.4, z: -7.0 },
+      { id: 'd4', type: 'palm', x:  10.6, z:  5.0 }
     ],
     stats: { harvested: 0, sold: 0, orders: 0, talked: 0 },
     weather: 'sunny',
-    weatherChangedAt: Date.now(),
+    weatherChangedAt: now,
     npcHearts: { mira: 1, rowan: 1, tessa: 1, finn: 1 },
     tuktukLeavingUntil: 0,
-    chat: [{ sys: true, text: 'Welcome to Jomka! Farm, sell & play together in one session.', ts: Date.now() }]
-  };
-}
-
-function makeQuests() {
-  return [
-    { id: 'q1', title: 'Harvest 6 Jasmine Rice', target: 'rice', need: 6, have: 0, rewardCoins: 140, rewardXp: 40, rewardGems: 1, done: false },
-    { id: 'q2', title: 'Collect 2 Farm Eggs', target: 'egg', need: 2, have: 0, rewardCoins: 120, rewardXp: 35, rewardGems: 1, done: false },
-    { id: 'q3', title: 'Sell 1 Market Listing', target: 'sell', need: 1, have: 0, rewardCoins: 180, rewardXp: 50, rewardGems: 2, done: false }
-  ];
-}
-
-function makeOrder() {
-  const pool = ['rice', 'bean', 'corn', 'lotus', 'egg', 'flour'];
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  const qty = 2 + Math.floor(Math.random() * 3);
-  const base = (ALL_ITEMS[pick].sell || 25) * qty;
-  return {
-    id: 'o' + Date.now(),
-    customer: ['Angkor Tea House', 'Battambang Kitchen', 'Phnom Penh Bistro', 'Tonle Sap Trader'][Math.floor(Math.random() * 4)],
-    item: pick,
-    qty,
-    rewardCoins: Math.round(base * 1.45),
-    rewardXp: 35 + qty * 10
+    chat: [{ sys: true, text: 'Welcome to Jomka! Sticky rice, sugar palm, water buffalo & village crafts await.', ts: now }]
   };
 }
 
@@ -135,10 +203,25 @@ function addXp(farm, amt) {
 
 function tickQuest(farm, targetKey, amt = 1) {
   for (const q of farm.quests) {
-    if (!q.done && q.target === targetKey) {
-      q.have = Math.min(q.need, q.have + amt);
+    if (!q.done && q.target === targetKey) q.have = Math.min(q.need, q.have + amt);
+  }
+}
+
+function processMachineQueues(farm, now = Date.now()) {
+  let changed = false;
+  for (const mc of farm.machines) {
+    if (!Array.isArray(mc.queue)) mc.queue = [];
+    if (!Array.isArray(mc.ready)) mc.ready = [];
+    while (mc.queue.length > 0) {
+      const head = mc.queue[0];
+      const doneAt = head.startAt + head.sec * 1000;
+      if (now < doneAt) break;
+      mc.queue.shift();
+      mc.ready.push({ item: head.output, count: head.outputCount || 1 });
+      changed = true;
     }
   }
+  return changed;
 }
 
 let rooms = new Map();
@@ -146,8 +229,13 @@ function loadRooms() {
   try {
     if (fs.existsSync(SAVE_PATH)) {
       const raw = JSON.parse(fs.readFileSync(SAVE_PATH, 'utf8'));
-      for (const [code, farm] of Object.entries(raw)) rooms.set(code, farm);
-      console.log(`[SAVE] Loaded ${rooms.size} room(s).`);
+      for (const [code, farm] of Object.entries(raw)) {
+        if (farm && farm.schemaVersion === 2) {
+          processMachineQueues(farm, Date.now());
+          rooms.set(code, farm);
+        }
+      }
+      console.log(`[SAVE] Loaded ${rooms.size} v2 room(s).`);
     }
   } catch (e) { console.warn('[SAVE] Load failed:', e.message); }
 }
@@ -162,18 +250,20 @@ function saveRooms() {
 function getRoom(code) {
   const key = String(code || 'JOMKA').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16) || 'JOMKA';
   if (!rooms.has(key)) rooms.set(key, makeInitialFarm());
-  return { code: key, farm: rooms.get(key) };
+  const farm = rooms.get(key);
+  processMachineQueues(farm, Date.now());
+  return { code: key, farm };
 }
 loadRooms();
 
 const app = express();
 app.use(express.static(PUBLIC_DIR, { maxAge: '5m' }));
-app.get('/health', (_req, res) => res.json({ ok: true, game: 'Jomka', rooms: rooms.size, playersOnline: clients.size }));
-app.get('/api/catalog', (_req, res) => res.json({ crops: CROPS, goods: GOODS }));
+app.get('/health', (_req, res) => res.json({ ok: true, game: 'Jomka', schemaVersion: 2, rooms: rooms.size, playersOnline: clients.size }));
+app.get('/api/catalog', (_req, res) => res.json({ crops: CROPS, goods: GOODS, recipes: RECIPES }));
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
-const clients = new Map(); // clientId -> { ws, room, player }
+const clients = new Map();
 let nextPid = 1;
 
 function send(ws, msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); }
@@ -208,7 +298,7 @@ wss.on('connection', (ws, req) => {
   };
   clients.set(id, { ws, room: roomCode, player });
 
-  send(ws, { type: 'welcome', you: player, room: roomCode, farm, players: getRoomPlayers(roomCode), crops: CROPS, goods: GOODS });
+  send(ws, { type: 'welcome', you: player, room: roomCode, farm, players: getRoomPlayers(roomCode), crops: CROPS, goods: GOODS, recipes: RECIPES });
   broadcastRoom(roomCode, { type: 'players', players: getRoomPlayers(roomCode) }, id);
   farm.chat.push({ sys: true, text: `${player.name} joined room ${roomCode}!`, ts: Date.now() });
   if (farm.chat.length > 40) farm.chat.shift();
@@ -218,6 +308,7 @@ wss.on('connection', (ws, req) => {
     let m;
     try { m = JSON.parse(raw.toString()); } catch { return; }
     const now = Date.now();
+    processMachineQueues(farm, now);
 
     switch (m.type) {
       case 'profile':
@@ -266,6 +357,7 @@ wss.on('connection', (ws, req) => {
         const crop = CROPS[p.crop];
         const speedMult = farm.weather === 'rainy' ? 1.35 : 1.0;
         if (((now - p.plantedAt) / 1000) * speedMult < p.growSec) return;
+        if (!canStore(farm, crop.id, 2)) return send(ws, { type: 'toast', text: 'Granary (Silo) is full! Upgrade or sell crops.' });
         p.crop = null;
         p.plantedAt = 0;
         farm.barn[crop.id] = (farm.barn[crop.id] || 0) + 2;
@@ -279,10 +371,11 @@ wss.on('connection', (ws, req) => {
 
       case 'harvest_all': {
         const speedMult = farm.weather === 'rainy' ? 1.35 : 1.0;
-        let count = 0, totalXp = 0;
+        let count = 0, totalXp = 0, full = false;
         for (const p of farm.plots) {
           if (p.crop && ((now - p.plantedAt) / 1000) * speedMult >= p.growSec) {
             const crop = CROPS[p.crop];
+            if (!canStore(farm, crop.id, 2)) { full = true; break; }
             p.crop = null; p.plantedAt = 0;
             farm.barn[crop.id] = (farm.barn[crop.id] || 0) + 2;
             farm.stats.harvested += 2;
@@ -291,10 +384,37 @@ wss.on('connection', (ws, req) => {
             count += 1;
           }
         }
+        if (full && count === 0) return send(ws, { type: 'toast', text: 'Granary (Silo) is full! Upgrade or sell crops.' });
         if (count === 0) return;
         const leveled = addXp(farm, totalXp);
         saveRooms();
         pushState(roomCode, { kind: 'harvest', x: -3.5, z: 0.5, icon: '🌾', text: `Harvested ${count} plots! +${totalXp}XP`, leveled });
+        break;
+      }
+
+      case 'upgrade_storage': {
+        const kind = m.storage === 'granary' ? 'granary' : 'barn';
+        const cost = kind === 'granary' ? 120 : 140;
+        if (farm.coins < cost) return send(ws, { type: 'toast', text: `Need ${cost} Riel to upgrade!` });
+        farm.coins -= cost;
+        if (kind === 'granary') farm.granaryCapacity = (farm.granaryCapacity || 50) + 25;
+        else farm.barnCapacity = (farm.barnCapacity || 50) + 25;
+        saveRooms();
+        pushState(roomCode, { kind: 'build', x: -10.2, z: -5.8, icon: kind === 'granary' ? '🌾' : '🏚️', text: `${kind === 'granary' ? 'Granary' : 'Stilt Barn'} +25!` });
+        break;
+      }
+
+      case 'buy_material': {
+        const it = GOODS[m.item];
+        const qty = Math.max(1, Math.min(10, Number(m.qty) || 1));
+        if (!it || !it.buyCost) return;
+        const cost = it.buyCost * qty;
+        if (farm.coins < cost) return send(ws, { type: 'toast', text: `Need ${cost} Riel!` });
+        if (!canStore(farm, it.id, qty)) return send(ws, { type: 'toast', text: 'Stilt Barn is full!' });
+        farm.coins -= cost;
+        farm.barn[it.id] = (farm.barn[it.id] || 0) + qty;
+        saveRooms();
+        pushState(roomCode, { kind: 'build', x: 3.0, z: -6.8, icon: it.icon, text: `+${qty} ${it.name}` });
         break;
       }
 
@@ -332,52 +452,84 @@ wss.on('connection', (ws, req) => {
         break;
       }
 
-      case 'machine_use': {
+      case 'machine_enqueue': {
         const mc = farm.machines.find(x => x.id === m.machineId);
-        if (!mc) return;
-        const recipe = mc.type === 'mill' ? GOODS.flour : GOODS.cake;
-        if (mc.ready) {
-          farm.barn[mc.ready] = (farm.barn[mc.ready] || 0) + 1;
-          const g = GOODS[mc.ready];
-          mc.ready = null;
-          const leveled = addXp(farm, g.xp);
-          saveRooms();
-          pushState(roomCode, { kind: 'harvest', x: mc.x, z: mc.z, icon: g.icon, text: `+1 ${g.name}`, leveled });
-          return;
-        }
-        if (mc.job) return;
-        if ((farm.barn[recipe.input] || 0) < recipe.qty) {
-          return send(ws, { type: 'toast', text: `Need ${recipe.qty} ${ALL_ITEMS[recipe.input].name}!` });
-        }
-        farm.barn[recipe.input] -= recipe.qty;
-        mc.job = { item: recipe.id, startAt: now, sec: recipe.sec };
+        const rec = RECIPES[m.recipeId];
+        if (!mc || !rec || rec.building !== mc.type) return;
+        if (farm.level < rec.unlockLevel) return send(ws, { type: 'toast', text: `Unlocks at Lv.${rec.unlockLevel}!` });
+        if (mc.queue.length >= mc.unlockedSlots) return send(ws, { type: 'toast', text: `Queue full (${mc.unlockedSlots}/${mc.unlockedSlots})! Unlock a slot.` });
+        if (!hasIngredients(farm, rec.ingredients)) return send(ws, { type: 'toast', text: 'Missing ingredients!' });
+        deductIngredients(farm, rec.ingredients);
+        const startAt = mc.queue.length > 0
+          ? mc.queue[mc.queue.length - 1].startAt + mc.queue[mc.queue.length - 1].sec * 1000
+          : now;
+        mc.queue.push({ recipeId: rec.id, output: rec.output, outputCount: rec.outputCount, startAt, sec: rec.sec });
         saveRooms();
-        pushState(roomCode, { kind: 'plant', x: mc.x, z: mc.z, icon: recipe.icon, text: `Making ${recipe.name}...` });
+        pushState(roomCode, { kind: 'plant', x: mc.x, z: mc.z, icon: GOODS[rec.output].icon, text: `Queued ${rec.name}` });
         break;
       }
 
-      case 'animal_collect': {
-        const a = farm.animals.find(x => x.id === m.animalId);
-        if (!a || now < a.readyAt) return;
-        const g = a.type === 'cow' ? GOODS.milk : GOODS.egg;
-        farm.barn[g.id] = (farm.barn[g.id] || 0) + 1;
-        a.readyAt = now + g.sec * 1000;
-        tickQuest(farm, g.id, 1);
-        const leveled = addXp(farm, g.xp);
+      case 'machine_collect': {
+        const mc = farm.machines.find(x => x.id === m.machineId);
+        if (!mc || mc.ready.length === 0) return;
+        const entry = mc.ready[0];
+        const g = GOODS[entry.item];
+        if (!g || !canStore(farm, g.id, entry.count)) return send(ws, { type: 'toast', text: 'Stilt Barn is full!' });
+        mc.ready.shift();
+        farm.barn[g.id] = (farm.barn[g.id] || 0) + entry.count;
+        const leveled = addXp(farm, g.xp * entry.count);
         saveRooms();
-        pushState(roomCode, { kind: 'harvest', x: a.x, z: a.z, icon: g.icon, text: `+1 ${g.name}`, leveled });
+        pushState(roomCode, { kind: 'harvest', x: mc.x, z: mc.z, icon: g.icon, text: `+${entry.count} ${g.name}`, leveled });
+        break;
+      }
+
+      case 'machine_unlock_slot': {
+        const mc = farm.machines.find(x => x.id === m.machineId);
+        if (!mc || mc.unlockedSlots >= mc.maxSlots) return;
+        const cost = 100 + (mc.unlockedSlots - 2) * 60;
+        if (farm.coins < cost) return send(ws, { type: 'toast', text: `Need ${cost} Riel for extra slot!` });
+        farm.coins -= cost;
+        mc.unlockedSlots += 1;
+        saveRooms();
+        pushState(roomCode, { kind: 'build', x: mc.x, z: mc.z, icon: '🔓', text: `Slot ${mc.unlockedSlots} unlocked!` });
+        break;
+      }
+
+      case 'animal_interact': {
+        const a = farm.animals.find(x => x.id === m.animalId);
+        if (!a) return;
+        const g = a.type === 'water_buffalo' ? GOODS.buffalo_milk : a.type === 'duck' ? GOODS.duck_egg : GOODS.chicken_egg;
+        if (!a.fed) {
+          if ((farm.barn[g.feed] || 0) < 1) return send(ws, { type: 'toast', text: `Need 1 ${ALL_ITEMS[g.feed].name} to feed!` });
+          farm.barn[g.feed] -= 1;
+          a.fed = true;
+          a.readyAt = now + g.sec * 1000;
+          saveRooms();
+          pushState(roomCode, { kind: 'plant', x: a.x, z: a.z, icon: ALL_ITEMS[g.feed].icon, text: `Fed! ${g.icon} in ${g.sec}s` });
+        } else if (now >= a.readyAt) {
+          if (!canStore(farm, g.id, 1)) return send(ws, { type: 'toast', text: 'Stilt Barn is full!' });
+          farm.barn[g.id] = (farm.barn[g.id] || 0) + 1;
+          a.fed = false;
+          a.readyAt = 0;
+          tickQuest(farm, g.id, 1);
+          const leveled = addXp(farm, g.xp);
+          saveRooms();
+          pushState(roomCode, { kind: 'harvest', x: a.x, z: a.z, icon: g.icon, text: `+1 ${g.name}`, leveled });
+        }
         break;
       }
 
       case 'buy_animal': {
-        const kind = m.animal === 'cow' ? 'cow' : 'chicken';
-        const cost = kind === 'cow' ? 220 : 120;
+        const map = { water_buffalo: 220, native_chicken: 120, duck: 160 };
+        const iconMap = { water_buffalo: '🐃', native_chicken: '🐔', duck: '🦆' };
+        const kind = m.animal in map ? m.animal : 'native_chicken';
+        const cost = map[kind];
         if (farm.coins < cost || farm.animals.length >= 12) return send(ws, { type: 'toast', text: `Need ${cost} Riel!` });
         farm.coins -= cost;
         const x = 5.2 + Math.random() * 4.5, z = -3.0 + Math.random() * 6.0;
-        farm.animals.push({ id: kind + Date.now(), type: kind, x, z, readyAt: now + 10000 });
+        farm.animals.push({ id: kind + Date.now(), type: kind, x, z, fed: false, readyAt: 0 });
         saveRooms();
-        pushState(roomCode, { kind: 'build', x, z, icon: kind === 'cow' ? '🐄' : '🐔', text: `New ${kind}!` });
+        pushState(roomCode, { kind: 'build', x, z, icon: iconMap[kind], text: `New ${kind.replace('_', ' ')}!` });
         break;
       }
 
@@ -412,18 +564,16 @@ wss.on('connection', (ws, req) => {
         if (!slot || !slot.item) return;
         if (slot.seller !== player.name && farm.coins < slot.price) return send(ws, { type: 'toast', text: `Need ${slot.price} Riel!` });
         if (slot.seller === player.name) {
-          // Instant collect/sell to villager NPC
           farm.coins += slot.price;
         } else {
-          farm.coins -= slot.price;
+          if (!canStore(farm, slot.item, slot.qty)) return send(ws, { type: 'toast', text: 'Storage is full!' });
           farm.barn[slot.item] = (farm.barn[slot.item] || 0) + slot.qty;
-          farm.coins += slot.price; // Shared farm treasury receives trade profit!
         }
         const ic = ALL_ITEMS[slot.item].icon;
         slot.item = null; slot.qty = 0; slot.price = 0; slot.seller = '';
         addXp(farm, 15);
         saveRooms();
-        pushState(roomCode, { kind: 'coin', x: 5.5, z: 6.5, icon: ic, text: `Sold! +🪙` });
+        pushState(roomCode, { kind: 'coin', x: 5.5, z: 6.5, icon: ic, text: 'Sold! +🪙' });
         break;
       }
 
@@ -459,15 +609,33 @@ wss.on('connection', (ws, req) => {
       }
 
       case 'fulfill_order': {
+        if (typeof m.orderId === 'string' && Array.isArray(farm.orders)) {
+          const idx = farm.orders.findIndex(x => x.id === m.orderId);
+          if (idx === -1) return;
+          const o = farm.orders[idx];
+          if ((farm.barn[o.item] || 0) < o.qty) return send(ws, { type: 'toast', text: `Need ${o.qty} ${ALL_ITEMS[o.item].name}!` });
+          farm.barn[o.item] -= o.qty;
+          farm.coins += o.rewardCoins;
+          farm.stats.orders += 1;
+          tickQuest(farm, 'order', 1);
+          const leveled = addXp(farm, o.rewardXp);
+          farm.tuktukLeavingUntil = now + 5200;
+          const gain = o.rewardCoins;
+          farm.orders[idx] = makeOrder(farm.level);
+          saveRooms();
+          pushState(roomCode, { kind: 'tuktuk', x: 0, z: 7.5, icon: '🚚', text: `Order Done! +${gain}🪙`, leveled });
+          return;
+        }
         const o = farm.order;
         if (!o || (farm.barn[o.item] || 0) < o.qty) return send(ws, { type: 'toast', text: `Need ${o.qty} ${ALL_ITEMS[o.item].name}!` });
         farm.barn[o.item] -= o.qty;
         farm.coins += o.rewardCoins;
         farm.stats.orders += 1;
+        tickQuest(farm, 'order', 1);
         const leveled = addXp(farm, o.rewardXp);
         farm.tuktukLeavingUntil = now + 5200;
         const gain = o.rewardCoins;
-        farm.order = makeOrder();
+        farm.order = makeOrder(farm.level);
         saveRooms();
         pushState(roomCode, { kind: 'tuktuk', x: 0, z: 7.5, icon: '🚚', text: `Delivered! +${gain}🪙`, leveled });
         break;
@@ -481,18 +649,10 @@ wss.on('connection', (ws, req) => {
   });
 });
 
-// Tick machine completion & auto-sell old roadside stall listings
 setInterval(() => {
   const now = Date.now();
   for (const [code, farm] of rooms) {
-    let changed = false;
-    for (const mc of farm.machines) {
-      if (mc.job && (now - mc.job.startAt) / 1000 >= mc.job.sec) {
-        mc.ready = mc.job.item;
-        mc.job = null;
-        changed = true;
-      }
-    }
+    let changed = processMachineQueues(farm, now);
     if (now - (farm.weatherChangedAt || 0) > 105000) {
       const order = ['sunny', 'cloudy', 'sunset', 'rainy'];
       farm.weather = order[(order.indexOf(farm.weather || 'sunny') + 1) % order.length];
@@ -507,5 +667,5 @@ setInterval(() => {
 }, 1000);
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🌾 Jomka live on http://localhost:${PORT}`);
+  console.log(`🌾 Jomka v2 live on http://localhost:${PORT}`);
 });

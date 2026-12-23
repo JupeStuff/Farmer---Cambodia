@@ -661,7 +661,6 @@ func _spawn_npcs() -> void:
 		npc.add_to_group("npcs")
 		npc.set_script(load("res://scripts/npc_ai.gd"))
 		npc.position = d["pos"]
-		npc.set("voice_id", d["voice"])
 		npc.set("npc_name", d["name"])
 		npc.set("npc_role", d["role"])
 		npc.set("shelter_pos", d["shelter"])

@@ -12,8 +12,8 @@
     applyQuality();
   }
 
-  let myId = null, ws = null, farm = null, crops = {}, goods = {}, allItems = {}, players = [];
-  let selectedSeed = 'rice', activeModal = null, shopTab = 'seeds', activeNpcId = null;
+  let myId = null, ws = null, farm = null, crops = {}, goods = {}, recipes = {}, allItems = {}, players = [];
+  let selectedSeed = 'sticky_rice', activeModal = null, shopTab = 'seeds', activeNpcId = null, activeMachineId = null;
   let introActive = true, titleActive = true, flyAngle = 0;
   let chatPopups = new Map();
 
@@ -27,28 +27,28 @@
         rain:    'Monsoon rain helps every crop grow 35% faster!',
         evening: 'Golden sunset is here — the village lanterns are glowing!',
         greet:   'Hello friend! How is your farm blooming today?',
-        tip:     'Try growing Sacred Lotus & Sugar Cane for high Riel profit!'
+        tip:     'Try growing Mango & Coconut for high-value Village Kitchen dishes!'
       }
     },
     {
       id: 'rowan', name: 'Sokha', role: 'Market Master', icon: '🌾', color: '#b8322a',
       homeX: 7.4, homeZ: 5.5, shortcut: 'market', shortcutLabel: '🏪 Open Market',
       lines: {
-        morning: 'Welcome! Jasmine Rice fetches a great price at Kampong Market.',
+        morning: 'Welcome! Sticky Rice fetches a great price at Kampong Market.',
         rain:    'Step under the market awning while the rain waters your crops!',
         evening: 'List spare harvest in the stall so friends can buy anytime!',
         greet:   'Thank you for visiting! Got fresh harvest to trade?',
-        tip:     'Bake Flour into Num Ansom cakes at the oven for huge profit!'
+        tip:     'Cook Sticky Rice w/ Mango & Coconut Sweets in the Village Kitchen!'
       }
     },
     {
       id: 'tessa', name: 'Dara', role: 'Livestock Caretaker', icon: '🐄', color: '#c97b36',
       homeX: 11.2, homeZ: -0.5, shortcut: 'barn', shortcutLabel: '🏚️ Open Barn',
       lines: {
-        morning: 'Our cows and hens look super happy in the sunlit pasture!',
+        morning: 'Our water buffalo, hens and ducks look super happy today!',
         rain:    'The rain keeps the pasture grass fresh and lush!',
         evening: 'Evening is calm — remember to collect Milk & Eggs!',
-        greet:   'Hello! Adopt more cows & hens from the Shop to earn faster.',
+        greet:   'Hello! Feed your animals Sticky Rice or Lemongrass for fresh goods.',
         tip:     'Tap glowing Egg & Milk bubbles right above the animals to collect!'
       }
     },
@@ -385,7 +385,7 @@
   const smokeMat = new THREE.MeshBasicMaterial({ color: '#f2eee6', transparent: true, opacity: 0.55 });
   for (let i = 0; i < 6; i++) {
     const sp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), smokeMat.clone());
-    sp.position.set(-1.85, 2.2 + i * 0.65, -6.55); scene.add(sp);
+    sp.position.set(-3.85, 2.2 + i * 0.65, -6.55); scene.add(sp);
     smokePuffs.push({ m: sp, p: i / 6 });
   }
 
@@ -530,10 +530,20 @@
 
   function makeCropVisual(cropId) {
     const g = new THREE.Group();
-    if (cropId === 'lotus' && cropMeshTemplates.lotus) g.add(cropMeshTemplates.lotus.clone());
-    else if (cropMeshTemplates.rice) {
+    if (cropId === 'coconut' && cropMeshTemplates.lotus) {
+      const c = cropMeshTemplates.lotus.clone();
+      c.traverse(n => { if (n.isMesh && n.material) { n.material = n.material.clone(); n.material.color.set('#d9b675'); } });
+      g.add(c);
+    } else if (cropMeshTemplates.rice) {
       const r = cropMeshTemplates.rice.clone();
-      const tintMap = { rice: '#f8cb32', bean: '#68b847', corn: '#ffd83b', chili: '#e53935', sugar: '#55c27b' };
+      const tintMap = {
+        sticky_rice: '#f8cb32',
+        sugar_palm:  '#8f6232',
+        mango:       '#ffaa2b',
+        coconut:     '#b5d46a',
+        chili:       '#e53935',
+        lemongrass:  '#58b84a'
+      };
       const col = new THREE.Color(tintMap[cropId] || '#f8cb32');
       r.traverse(n => { if (n.isMesh && n.material && n.material.name === 'WheatGold') { n.material = n.material.clone(); n.material.color.copy(col); } });
       g.add(r);
@@ -576,10 +586,17 @@
         const g = new THREE.Group(); g.position.set(mc.x, 0, mc.z);
         makeClickable(g, { type: 'machine', id: mc.id }); scene.add(g);
         machineGroups.set(mc.id, { group: g });
-        loadGlb(mc.type === 'mill' ? 'rice_mill' : 'bakery_oven').then(m => {
-          if (!m) return; const cl = m.clone(); cl.scale.setScalar(1.08); g.add(cl);
+        const modelMap = {
+          rice_mill: 'rice_mill',
+          sugar_boiler: 'bakery_oven',
+          village_kitchen: 'village_house_cozy',
+          bamboo_workshop: 'market_stall'
+        };
+        const scMap = { rice_mill: 1.04, sugar_boiler: 1.0, village_kitchen: 0.85, bamboo_workshop: 0.96 };
+        loadGlb(modelMap[mc.type] || 'bakery_oven').then(m => {
+          if (!m) return; const cl = m.clone(); cl.scale.setScalar(scMap[mc.type] || 1.0); g.add(cl);
           makeClickable(g, { type: 'machine', id: mc.id });
-          if (mc.type === 'mill') windmillSails = cl.getObjectByName('Sails');
+          if (mc.type === 'rice_mill') windmillSails = cl.getObjectByName('Sails');
           triggerPop(g);
         });
       }
@@ -589,8 +606,19 @@
       if (!animalGroups.has(a.id)) {
         const g = new THREE.Group(); g.position.set(a.x, 0, a.z); g.rotation.y = Math.random() * 6.28; scene.add(g);
         animalGroups.set(a.id, { group: g, homeX: a.x, homeZ: a.z, tx: a.x, tz: a.z, wait: Math.random() * 2 });
-        loadGlb(a.type === 'cow' ? 'cow_cozy' : 'chicken_cozy').then(m => {
-          if (!m) return; const cl = m.clone(); cl.scale.setScalar(a.type === 'cow' ? 1.0 : 1.05); g.add(cl);
+        const glbName = a.type === 'water_buffalo' ? 'cow_cozy' : 'chicken_cozy';
+        loadGlb(glbName).then(m => {
+          if (!m) return; const cl = m.clone();
+          if (a.type === 'water_buffalo') {
+            cl.scale.setScalar(1.06);
+            cl.traverse(n => { if (n.isMesh && n.material && n.material.color) { n.material = n.material.clone(); n.material.color.lerp(new THREE.Color('#4a4f59'), 0.65); } });
+          } else if (a.type === 'duck') {
+            cl.scale.setScalar(0.95);
+            cl.traverse(n => { if (n.isMesh && n.material && n.material.color) { n.material = n.material.clone(); n.material.color.lerp(new THREE.Color('#f7f1d8'), 0.45); } });
+          } else {
+            cl.scale.setScalar(1.05);
+          }
+          g.add(cl);
           makeClickable(g, { type: 'animal', id: a.id }); triggerPop(g);
         });
       }
@@ -690,11 +718,20 @@
         if (!p.crop) { if (S) S.plant(); send({ type: 'plant', plotId: p.id, crop: selectedSeed }); }
         else if (((Date.now() - p.plantedAt) / 1000) * getSpeedMult() >= p.growSec) { if (S) S.harvest(); send({ type: 'harvest', plotId: p.id }); }
         else { if (S) S.click(); toast('Still growing! Watch the timer bubble.'); }
-      } else if (meta.type === 'machine') { if (S) S.machine(); send({ type: 'machine_use', machineId: meta.id }); }
-      else if (meta.type === 'animal') {
+      } else if (meta.type === 'machine') {
+        const mc = farm.machines.find(x => x.id === meta.id);
+        if (mc && mc.ready && mc.ready.length > 0) {
+          if (S) S.harvest();
+          send({ type: 'machine_collect', machineId: mc.id });
+        } else {
+          activeMachineId = meta.id;
+          if (S) S.open();
+          openModal('machine');
+        }
+      } else if (meta.type === 'animal') {
         const an = farm.animals.find(x => x.id === meta.id);
-        if (an && S) { if (an.type === 'cow') S.cow(); else S.chicken(); }
-        send({ type: 'animal_collect', animalId: meta.id });
+        if (an && S) { if (an.type === 'water_buffalo') S.cow(); else S.chicken(); }
+        send({ type: 'animal_interact', animalId: meta.id });
       } else if (meta.type === 'npc') { activeNpcId = meta.id; if (S) S.npcHello(); openModal('npc'); }
       else if (meta.type === 'market') openModal('market');
       else if (meta.type === 'quest') openModal('quests');
@@ -721,7 +758,8 @@
       const m = JSON.parse(ev.data);
       if (m.type === 'welcome') {
         myId = m.you.id; roomCode = m.room; farm = m.farm; players = m.players;
-        crops = m.crops; goods = m.goods; allItems = { ...crops, ...goods };
+        crops = m.crops; goods = m.goods; recipes = m.recipes || {}; allItems = { ...crops, ...goods };
+        if (!crops[selectedSeed]) selectedSeed = Object.keys(crops)[0] || 'sticky_rice';
         buildSeedBar(); syncSceneFromFarm(); syncAvatars();
       } else if (m.type === 'state') {
         farm = m.farm; players = m.players; syncSceneFromFarm(); syncAvatars();
@@ -811,10 +849,13 @@
         const plotCost = 150 + Math.max(0, farm.plots.length - 24) * 75;
         body.innerHTML = `<div class="grid-cards">
           <div class="item-tile"><div class="big">🌱</div><strong>Extra Soil Plot</strong><small>${farm.plots.length}/36</small><button class="dock-btn btn-green" id="buyPlotBtn">${plotCost}🪙</button></div>
-          <div class="item-tile"><div class="big">🐔</div><strong>Farm Chicken</strong><small>Lays Eggs</small><button class="dock-btn btn-green" data-buya="chicken">120🪙</button></div>
-          <div class="item-tile"><div class="big">🐄</div><strong>Dairy Cow</strong><small>Fresh Milk</small><button class="dock-btn btn-green" data-buya="cow">220🪙</button></div>
+          <div class="item-tile"><div class="big">🐃</div><strong>Water Buffalo</strong><small>Milk · Feed: Sticky Rice</small><button class="dock-btn btn-green" data-buya="water_buffalo">220🪙</button></div>
+          <div class="item-tile"><div class="big">🐔</div><strong>Native Chicken</strong><small>Eggs · Feed: Sticky Rice</small><button class="dock-btn btn-green" data-buya="native_chicken">120🪙</button></div>
+          <div class="item-tile"><div class="big">🦆</div><strong>Farm Duck</strong><small>Duck Eggs · Feed: Lemongrass</small><button class="dock-btn btn-green" data-buya="duck">160🪙</button></div>
+          <div class="item-tile"><div class="big">🎋</div><strong>Bamboo Bundle</strong><small>+2 Bamboo for Weaving</small><button class="dock-btn btn-amber" id="buyBambooBtn">20🪙</button></div>
         </div>`;
         body.querySelector('#buyPlotBtn').onclick = () => { if (S) S.build(); send({ type: 'buy_plot' }); };
+        body.querySelector('#buyBambooBtn').onclick = () => { if (S) S.build(); send({ type: 'buy_material', item: 'bamboo', qty: 2 }); };
         body.querySelectorAll('[data-buya]').forEach(b => b.onclick = () => { if (S) S.build(); send({ type: 'buy_animal', animal: b.dataset.buya }); });
       } else {
         body.innerHTML = `<div class="grid-cards"><div class="item-tile"><div class="big">🌴</div><strong>Sugar Palm</strong><small>Cambodian Tree</small><button class="dock-btn btn-green" id="buyPalmBtn">80🪙</button></div></div>`;
@@ -839,17 +880,63 @@
         const it = allItems[sel.value]; send({ type: 'market_list', slot: b.dataset.mlist, item: it.id, qty: 1, price: Math.round(it.sell * 1.15) });
       });
     } else if (activeModal === 'orders') {
-      const o = farm.order, it = allItems[o.item], have = farm.barn[o.item] || 0;
-      title.textContent = '🚚 Delivery Tuk-Tuk Orders';
-      body.innerHTML = `<div class="row-card"><div><strong>${o.customer}</strong><small>Wants: ${o.qty}× ${it.icon} ${it.name} (You have ${have})</small><small>Reward: +${o.rewardCoins}🪙 +${o.rewardXp}XP</small></div><button class="dock-btn ${have >= o.qty ? 'btn-green' : 'btn-wood'}" id="btnDeliver" ${have < o.qty ? 'disabled' : ''}>🚚 Send Tuk-Tuk!</button></div>`;
-      document.getElementById('btnDeliver').onclick = () => { send({ type: 'fulfill_order' }); closeModal(); };
+      title.textContent = '🚚 Village Order Board';
+      const list = Array.isArray(farm.orders) && farm.orders.length > 0 ? farm.orders : [farm.order];
+      body.innerHTML = list.map(o => {
+        const it = allItems[o.item] || { icon: '📦', name: o.item };
+        const have = farm.barn[o.item] || 0;
+        const ok = have >= o.qty;
+        return `<div class="row-card"><div><strong>${o.customer}</strong><small>Wants: ${o.qty}× ${it.icon} ${it.name} (In storage: ${have})</small><small>Reward: +${o.rewardCoins}🪙 +${o.rewardXp}XP</small></div><button class="dock-btn ${ok ? 'btn-green' : 'btn-wood'}" data-ord="${o.id}" ${!ok ? 'disabled' : ''}>🚚 Deliver</button></div>`;
+      }).join('');
+      body.querySelectorAll('[data-ord]').forEach(b => b.onclick = () => { send({ type: 'fulfill_order', orderId: b.dataset.ord }); });
     } else if (activeModal === 'barn') {
-      title.textContent = '🏚️ Khmer Barn Storage';
-      body.innerHTML = `<div class="grid-cards">${Object.values(allItems).map(it => {
+      const cropIds = Object.keys(crops);
+      const granUsed = cropIds.reduce((s, k) => s + (farm.barn[k] || 0), 0);
+      const granCap = farm.granaryCapacity || 50;
+      const barnIds = Object.keys(goods);
+      const barnUsed = barnIds.reduce((s, k) => s + (farm.barn[k] || 0), 0);
+      const barnCap = farm.barnCapacity || 50;
+      title.textContent = '🏚️ Granary (Silo) & Stilt Barn';
+      const renderTile = (it) => {
         const qty = farm.barn[it.id] || 0;
         return `<div class="item-tile"><div class="big">${it.icon}</div><strong>${it.name}</strong><small>Qty: ${qty} · ${it.sell}🪙</small><div style="display:flex;gap:4px"><button class="dock-btn btn-red" style="padding:5px 8px;font-size:11px" ${qty <= 0 ? 'disabled' : ''} data-qs="${it.id}" data-q="1">Sell 1</button><button class="dock-btn btn-amber" style="padding:5px 8px;font-size:11px" ${qty <= 0 ? 'disabled' : ''} data-qs="${it.id}" data-q="${qty}">All</button></div></div>`;
-      }).join('')}</div>`;
+      };
+      body.innerHTML = `
+        <div class="row-card"><div><strong>🌾 Granary (Silo) — Crops: ${granUsed}/${granCap}</strong><small>Holds Sticky Rice, Sugar Palm, Mango, Coconut, Chili &amp; Lemongrass</small></div><button class="dock-btn btn-green" id="upgGranaryBtn">+25 Cap (120🪙)</button></div>
+        <div class="grid-cards">${Object.values(crops).map(renderTile).join('')}</div>
+        <div class="row-card" style="margin-top:8px"><div><strong>🏚️ Stilt Barn — Goods &amp; Materials: ${barnUsed}/${barnCap}</strong><small>Holds Milk, Eggs, Bamboo &amp; Crafted Dishes</small></div><button class="dock-btn btn-green" id="upgBarnBtn">+25 Cap (140🪙)</button></div>
+        <div class="grid-cards">${Object.values(goods).map(renderTile).join('')}</div>`;
+      document.getElementById('upgGranaryBtn').onclick = () => { if (S) S.build(); send({ type: 'upgrade_storage', storage: 'granary' }); };
+      document.getElementById('upgBarnBtn').onclick = () => { if (S) S.build(); send({ type: 'upgrade_storage', storage: 'barn' }); };
       body.querySelectorAll('[data-qs]').forEach(b => b.onclick = () => send({ type: 'quick_sell', item: b.dataset.qs, qty: Number(b.dataset.q) }));
+    } else if (activeModal === 'machine') {
+      const mc = farm.machines.find(x => x.id === activeMachineId) || farm.machines[0];
+      if (!mc) return;
+      const slotCost = 100 + Math.max(0, (mc.unlockedSlots || 2) - 2) * 60;
+      const mcRecipes = Object.values(recipes).filter(r => r.building === mc.type);
+      title.textContent = `🏭 ${mc.name} (Queue ${(mc.queue || []).length}/${mc.unlockedSlots})`;
+      const readyHtml = (mc.ready || []).length > 0
+        ? `<div class="row-card"><div><strong>🎁 Finished Goods Ready (${mc.ready.length})</strong><small>${mc.ready.map(r => (allItems[r.item]?.icon || '📦') + ' ' + (allItems[r.item]?.name || r.item)).join(', ')}</small></div><button class="dock-btn btn-amber" id="mcCollectBtn">Collect Next</button></div>`
+        : '';
+      const qHtml = (mc.queue || []).length > 0
+        ? `<div class="row-card"><div><strong>⏳ Crafting Queue (${mc.queue.length}/${mc.unlockedSlots})</strong><small>${mc.queue.map((q, i) => {
+            const left = Math.max(1, Math.ceil((q.startAt + q.sec * 1000 - Date.now()) / 1000));
+            return `${i === 0 ? `Now: ${allItems[q.output]?.icon || ''} ${left}s` : `Next: ${allItems[q.output]?.icon || ''}`}`;
+          }).join(' · ')}</small></div>${mc.unlockedSlots < mc.maxSlots ? `<button class="dock-btn btn-blue" id="mcUnlockBtn">🔓 +1 Slot (${slotCost}🪙)</button>` : ''}</div>`
+        : (mc.unlockedSlots < mc.maxSlots ? `<div class="row-card"><div><strong>Queue Slots: ${mc.unlockedSlots}/${mc.maxSlots}</strong><small>Unlock more slots to queue recipes sequentially</small></div><button class="dock-btn btn-blue" id="mcUnlockBtn">🔓 +1 Slot (${slotCost}🪙)</button></div>` : '');
+      const recHtml = mcRecipes.map(r => {
+        const out = allItems[r.output];
+        const ingText = Object.entries(r.ingredients).map(([k, q]) => `${allItems[k]?.icon || ''}${farm.barn[k] || 0}/${q} ${allItems[k]?.name || k}`).join(', ');
+        const hasAll = Object.entries(r.ingredients).every(([k, q]) => (farm.barn[k] || 0) >= q);
+        const locked = farm.level < r.unlockLevel;
+        return `<div class="row-card"><div><strong>${out?.icon || '📦'} ${r.name} (${r.sec}s)</strong><small>Needs: ${ingText}${locked ? ` · Unlocks Lv.${r.unlockLevel}` : ''}</small></div><button class="dock-btn ${!locked && hasAll && mc.queue.length < mc.unlockedSlots ? 'btn-green' : 'btn-wood'}" data-enq="${r.id}" ${locked || !hasAll || mc.queue.length >= mc.unlockedSlots ? 'disabled' : ''}>Queue</button></div>`;
+      }).join('');
+      body.innerHTML = readyHtml + qHtml + recHtml;
+      const colBtn = document.getElementById('mcCollectBtn');
+      if (colBtn) colBtn.onclick = () => { if (S) S.harvest(); send({ type: 'machine_collect', machineId: mc.id }); };
+      const unlBtn = document.getElementById('mcUnlockBtn');
+      if (unlBtn) unlBtn.onclick = () => { if (S) S.build(); send({ type: 'machine_unlock_slot', machineId: mc.id }); };
+      body.querySelectorAll('[data-enq]').forEach(b => b.onclick = () => { if (S) S.machine(); send({ type: 'machine_enqueue', machineId: mc.id, recipeId: b.dataset.enq }); });
     } else if (activeModal === 'npc') {
       const n = NPCS.find(x => x.id === activeNpcId) || NPCS[0];
       const mood = npcMoodKey();
@@ -1025,7 +1112,7 @@
     clouds.forEach(c => { c.position.x += dt * 0.9; if (c.position.x > 65) c.position.x = -65; });
     birds.forEach(b => { b.a += b.spd * dt; b.m.position.set(Math.cos(b.a) * b.r, b.h + Math.sin(tSec * 2 + b.a) * 0.4, Math.sin(b.a) * b.r * 0.7); b.m.rotation.y = -b.a; b.m.rotation.z = Math.sin(tSec * 7 + b.a) * 0.25; });
     if (boatGroup) { boatGroup.position.y = 0.05 + Math.sin(tSec * 1.5) * 0.06; boatGroup.position.x = 2.5 + Math.sin(tSec * 0.25) * 4.5; }
-    smokePuffs.forEach(sp => { sp.p = (sp.p + dt * 0.28) % 1; sp.m.position.set(-1.85 + Math.sin(tSec + sp.p * 6) * 0.22, 2.1 + sp.p * 3.2, -6.55); sp.m.scale.setScalar(0.5 + sp.p * 1.15); sp.m.material.opacity = (1 - sp.p) * 0.45; });
+    smokePuffs.forEach(sp => { sp.p = (sp.p + dt * 0.28) % 1; sp.m.position.set(-3.85 + Math.sin(tSec + sp.p * 6) * 0.22, 2.1 + sp.p * 3.2, -6.55); sp.m.scale.setScalar(0.5 + sp.p * 1.15); sp.m.material.opacity = (1 - sp.p) * 0.45; });
     if (windmillSails) windmillSails.rotation.y += dt * (w === 'rainy' ? 2.6 : 1.65);
 
     // Animate custom GLSL water shader, butterflies, water ripples, golden pollen!
@@ -1122,11 +1209,27 @@
         else if (left < 14) projectLabel(p.x, 0.95, p.z, `${crops[p.crop].icon} ${left}s`, '');
       }
       for (const mc of farm.machines) {
-        if (mc.ready) projectLabel(mc.x, 3.6, mc.z, `${goods[mc.ready].icon} Collect!`, 'ready');
-        else if (mc.job) projectLabel(mc.x, 3.4, mc.z, `⏳ ${Math.max(1, Math.ceil(mc.job.sec - (Date.now()-mc.job.startAt)/1000))}s`, '');
+        const readyCnt = (mc.ready || []).length;
+        const q = mc.queue || [];
+        if (readyCnt > 0) {
+          const it = allItems[mc.ready[0].item];
+          projectLabel(mc.x, 3.6, mc.z, `${it ? it.icon : '📦'} Collect (${readyCnt})`, 'ready');
+        } else if (q.length > 0) {
+          const left = Math.max(1, Math.ceil((q[0].startAt + q[0].sec * 1000 - Date.now()) / 1000));
+          projectLabel(mc.x, 3.4, mc.z, `⏳ ${left}s (${q.length}/${mc.unlockedSlots})`, '');
+        } else {
+          projectLabel(mc.x, 3.3, mc.z, mc.name, 'zone-tag');
+        }
       }
       for (const a of farm.animals) {
-        if (Date.now() >= a.readyAt) { const av = animalGroups.get(a.id); if (av) projectLabel(av.group.position.x, 1.45, av.group.position.z, a.type === 'cow' ? '🥛' : '🥚', 'ready'); }
+        const av = animalGroups.get(a.id); if (!av) continue;
+        if (!a.fed) {
+          const feedIcon = a.type === 'duck' ? '🌿' : '🌾';
+          projectLabel(av.group.position.x, 1.45, av.group.position.z, `Feed ${feedIcon}`, '');
+        } else if (Date.now() >= a.readyAt) {
+          const prodIcon = a.type === 'water_buffalo' ? '🥛' : '🥚';
+          projectLabel(av.group.position.x, 1.45, av.group.position.z, prodIcon, 'ready');
+        }
       }
       projectLabel(-1.5, 2.55, 5.2, '📜 Quests', '');
       projectLabel(5.5, 2.65, 5.9, '🏪 Market', '');

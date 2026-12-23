@@ -160,7 +160,7 @@ func _ready() -> void:
 	toast_lbl.add_theme_constant_override("outline_size", 4)
 	add_child(toast_lbl)
 
-	# Khmer NPC Interactive Dialog Popup Card (plays REAL native Khmer MP3 voices!)
+	# Villager Interactive Dialog Popup Card (text-only, no voice audio)
 	npc_card = PanelContainer.new()
 	npc_card.visible = false
 	npc_card.anchor_left = 0.5; npc_card.anchor_right = 0.5; npc_card.anchor_top = 1.0; npc_card.anchor_bottom = 1.0
@@ -182,13 +182,13 @@ func _ready() -> void:
 	var nrow := HBoxContainer.new()
 	nrow.add_theme_constant_override("separation", 6)
 	nv.add_child(nrow)
-	var b_replay := Button.new()
-	b_replay.text = "Speak Khmer"
-	b_replay.pressed.connect(func():
-		if _active_npc and _active_npc.has_method("speak_khmer"):
-			_active_npc.call("speak_khmer", "")
+	var b_wave := Button.new()
+	b_wave.text = "Wave"
+	b_wave.pressed.connect(func():
+		if _active_npc and _active_npc.has_method("wave_greeting"):
+			_active_npc.call("wave_greeting")
 	)
-	nrow.add_child(b_replay)
+	nrow.add_child(b_wave)
 	var b_tip := Button.new()
 	b_tip.text = "Farm Tip"
 	b_tip.pressed.connect(func():
@@ -225,13 +225,13 @@ func _ready() -> void:
 	gv.add_theme_constant_override("separation", 8)
 	guide_popup.add_child(gv)
 	var gt := Label.new()
-	gt.text = "Kampong Harvest — Field Guide"
+	gt.text = "Jomka — Field Guide"
 	gt.add_theme_color_override("font_color", Color(1.0, 0.88, 0.56))
 	gv.add_child(gt)
 	var gb := Label.new()
 	gb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	gb.add_theme_font_size_override("font_size", 13)
-	gb.text = "EXPLORE 5 ZONES:\n• Homestead Paddy Farm (West)\n• Kampong Market & Village (Center-East)\n• Angkorian Temple Gate & Lotus Sanctuary (Far East)\n• Mekong River Bridge & South Island Camp (South)\n• Sugar Palm & Banana Orchard (North & West)\n\nFARMING:\n1. Till soil with Hoe (2) -> Plant Rice (5) -> Water (3)\n2. Rain automatically waters all plots!\n3. Harvest ripe crops (1 or 4) & Sell Harvest for Riel\n\nKHMER VILLAGERS (REAL NATIVE VOICES):\nPress [E] near Bopha, Sokha, Dara, or Rith to hear real Khmer voice lines, ask for Farm Tips, and build Friendship Hearts!"
+	gb.text = "EXPLORE 5 ZONES:\n• Homestead Paddy Farm (West)\n• Kampong Market & Village (Center-East)\n• Angkorian Temple Gate & Lotus Sanctuary (Far East)\n• Mekong River Bridge & South Island Camp (South)\n• Sugar Palm & Banana Orchard (North & West)\n\nFARMING:\n1. Till soil with Hoe (2) -> Plant Rice (5) -> Water (3)\n2. Rain automatically waters all plots!\n3. Harvest ripe crops (1 or 4) & Sell Harvest for Riel\n\nVILLAGERS:\nPress [E] near Bopha, Sokha, Dara, or Rith to chat, ask for Farm Tips, and build Friendship Hearts!"
 	gb.add_theme_color_override("font_color", Color(0.95, 0.90, 0.80))
 	gv.add_child(gb)
 	var gclose := Button.new()

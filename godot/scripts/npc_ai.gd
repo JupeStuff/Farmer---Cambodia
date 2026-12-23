@@ -1,6 +1,5 @@
 extends Node3D
 
-@export var voice_id: String = "mira"
 @export var npc_name: String = "Bopha"
 @export var npc_role: String = "Villager"
 @export var shirt_tint: Color = Color(0.72, 0.34, 0.36)
@@ -17,7 +16,6 @@ var _home: Vector3
 var _target: Vector3
 var _wait: float = 4.0
 var _anim: AnimationPlayer
-var _voice_player: AudioStreamPlayer
 var prompt_lbl: Label3D
 var name_lbl: Label3D
 
@@ -33,10 +31,6 @@ func _ready() -> void:
 		if _anim and _anim.has_animation("Idle"):
 			_anim.play("Idle")
 
-	_voice_player = AudioStreamPlayer.new()
-	_voice_player.volume_db = 0.0
-	add_child(_voice_player)
-
 	name_lbl = Label3D.new()
 	name_lbl.text = "%s · ♥%d" % [npc_name, friendship]
 	name_lbl.position.y = 2.04
@@ -47,7 +41,7 @@ func _ready() -> void:
 	add_child(name_lbl)
 
 	prompt_lbl = Label3D.new()
-	prompt_lbl.text = "[E] Talk (Khmer Voice)"
+	prompt_lbl.text = "[E] Talk"
 	prompt_lbl.position.y = 2.34
 	prompt_lbl.font_size = 24
 	prompt_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -66,25 +60,15 @@ func get_mood() -> String:
 		return "evening"
 	return "greet"
 
-func speak_khmer(mood_override: String = "") -> void:
-	if not _voice_player:
-		return
-	var mood := mood_override if mood_override != "" else get_mood()
-	var path := "res://assets/voices/%s_%s.mp3" % [voice_id, mood]
-	if ResourceLoader.exists(path):
-		var stream: AudioStream = load(path)
-		if stream:
-			_voice_player.stop()
-			_voice_player.stream = stream
-			_voice_player.play()
-			if _anim and _anim.has_animation("Wave"):
-				_anim.play("Wave", 0.14)
+func wave_greeting() -> void:
+	if _anim and _anim.has_animation("Wave"):
+		_anim.play("Wave", 0.14)
 
 func add_friendship() -> int:
 	friendship = mini(5, friendship + 1)
 	if name_lbl:
 		name_lbl.text = "%s · ♥%d" % [npc_name, friendship]
-	speak_khmer("greet")
+	wave_greeting()
 	return friendship
 
 func _tint_shirt(n: Node) -> void:

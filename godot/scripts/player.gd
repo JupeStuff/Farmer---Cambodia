@@ -225,7 +225,7 @@ func _physics_process(delta: float) -> void:
 
 	var near_npc := _find_nearest_npc(4.0)
 	if near_npc:
-		GameManager.action_prompt_changed.emit("[E] Talk to %s (Khmer Voice)" % str(near_npc.get("npc_name")))
+		GameManager.action_prompt_changed.emit("[E] Talk to %s" % str(near_npc.get("npc_name")))
 	elif global_position.distance_to(Vector3(13.5, 0, -5.0)) < 5.0:
 		GameManager.action_prompt_changed.emit("[E] Sell Harvest at Kampong Market")
 	elif global_position.z > 11.4 and global_position.z < 18.0:
