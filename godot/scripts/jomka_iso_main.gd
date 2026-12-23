@@ -54,12 +54,14 @@ func _spawn_starter_village() -> void:
 		grid_manager.place_object(pd["cell"] as Vector2i, pen, Vector2i(2, 2), "animal_pen")
 		animal_pens.append(pen)
 
-	# 4 Cambodian production buildings
+	# 6 Cambodian production buildings
 	var bld_defs: Array[Dictionary] = [
 		{ "id": &"rice_mill", "name": "Rice Mill", "cell": Vector2i(2, 6) },
 		{ "id": &"sugar_boiler", "name": "Sugar Palm Boiler", "cell": Vector2i(5, 6) },
 		{ "id": &"village_kitchen", "name": "Village Kitchen", "cell": Vector2i(8, 6) },
 		{ "id": &"bamboo_workshop", "name": "Bamboo Weaving Workshop", "cell": Vector2i(11, 6) },
+		{ "id": &"tea_house", "name": "Lemongrass Tea House", "cell": Vector2i(14, 6) },
+		{ "id": &"dairy_press", "name": "Buffalo Dairy Press", "cell": Vector2i(17, 6) },
 	]
 	for bd in bld_defs:
 		var b := ProductionBuilding.new()

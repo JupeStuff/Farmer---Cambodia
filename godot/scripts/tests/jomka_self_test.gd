@@ -18,8 +18,8 @@ func _ready() -> void:
 	var db: JomkaDatabase = inv.db
 
 	# 1. Data-Driven ItemData & RecipeData
-	_assert(db.items.size() == 16, "JomkaDatabase has 16 items (6 crops, 3 animal, 3 materials, 4 crafted)")
-	_assert(db.recipes.size() == 6, "JomkaDatabase has 6 recipes across 4 buildings")
+	_assert(db.items.size() == 20, "JomkaDatabase has 20 items (6 crops, 4 animal/river, 3 materials, 7 crafted)")
+	_assert(db.recipes.size() == 9, "JomkaDatabase has 9 recipes across 6 buildings")
 	_assert(db.get_item(&"sticky_rice").is_granary_item(), "Sticky Rice stored in Granary (Silo)")
 	_assert(not db.get_item(&"buffalo_milk").is_granary_item(), "Buffalo Milk stored in Stilt Barn")
 	_assert(db.get_recipes_for_building(&"village_kitchen").size() == 3, "Village Kitchen has 3 recipes")

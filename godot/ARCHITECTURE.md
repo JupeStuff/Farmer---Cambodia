@@ -64,6 +64,9 @@ JomkaIsoMain (Node2D)  [scripts/jomka_iso_main.gd]
 | `village_kitchen` | Chili Paste | 2× Chili, 1× Lemongrass | 1× Chili Paste |
 | `village_kitchen` | Coconut Sweets | 2× Coconut, 1× Palm Sugar | 1× Coconut Sweets |
 | `bamboo_workshop` | Weave Bamboo Basket | 2× Bamboo | 1× Bamboo Basket |
+| `tea_house` | Lemongrass Tea | 2× Lemongrass, 1× Palm Sugar | 1× Lemongrass Tea |
+| `dairy_press` | Fresh Butter | 2× Buffalo Milk | 1× Fresh Butter |
+| `dairy_press` | Mango Lassi | 1× Buffalo Milk, 1× Mango | 1× Mango Lassi |
 
 ## 5. Verification Command
 

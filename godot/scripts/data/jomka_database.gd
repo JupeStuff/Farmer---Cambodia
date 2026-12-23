@@ -59,6 +59,7 @@ func _build_items() -> void:
 	_add_item(&"buffalo_milk", "Buffalo Milk", "🥛", ItemData.Category.ANIMAL, 68, 20, 1, 35.0, 1, &"sticky_rice")
 	_add_item(&"chicken_egg", "Chicken Egg", "🥚", ItemData.Category.ANIMAL, 36, 12, 1, 25.0, 1, &"sticky_rice")
 	_add_item(&"duck_egg", "Duck Egg", "🥚", ItemData.Category.ANIMAL, 48, 16, 2, 30.0, 1, &"lemongrass")
+	_add_item(&"river_fish", "Mekong Fish", "🐟", ItemData.Category.ANIMAL, 56, 18, 1)
 
 	# --- Materials (Stilt Barn) ---
 	_add_item(&"bamboo", "Bamboo", "🎋", ItemData.Category.MATERIAL, 20, 6, 1, 20.0, 2)
@@ -70,6 +71,9 @@ func _build_items() -> void:
 	_add_item(&"chili_paste", "Chili Paste", "🫙", ItemData.Category.CRAFTED, 118, 30, 1)
 	_add_item(&"coconut_sweets", "Coconut Sweets", "🍬", ItemData.Category.CRAFTED, 155, 38, 2)
 	_add_item(&"bamboo_basket", "Bamboo Basket", "🧺", ItemData.Category.CRAFTED, 95, 25, 1)
+	_add_item(&"lemongrass_tea", "Lemongrass Tea", "🍵", ItemData.Category.CRAFTED, 132, 32, 1)
+	_add_item(&"fresh_butter", "Fresh Butter", "🧈", ItemData.Category.CRAFTED, 165, 40, 1)
+	_add_item(&"mango_lassi", "Mango Lassi", "🥤", ItemData.Category.CRAFTED, 185, 44, 2)
 
 func _build_recipes() -> void:
 	# Rice Mill
@@ -88,6 +92,14 @@ func _build_recipes() -> void:
 	# Bamboo Weaving Workshop
 	_add_recipe(&"weave_basket", "Weave Bamboo Basket", &"bamboo_workshop",
 		{ items[&"bamboo"]: 2 }, &"bamboo_basket", 1, 20.0, 1)
+	# Lemongrass Tea House
+	_add_recipe(&"brew_tea", "Lemongrass Tea", &"tea_house",
+		{ items[&"lemongrass"]: 2, items[&"palm_sugar"]: 1 }, &"lemongrass_tea", 1, 22.0, 1)
+	# Buffalo Dairy Press
+	_add_recipe(&"churn_butter", "Fresh Butter", &"dairy_press",
+		{ items[&"buffalo_milk"]: 2 }, &"fresh_butter", 1, 28.0, 1)
+	_add_recipe(&"blend_lassi", "Mango Lassi", &"dairy_press",
+		{ items[&"buffalo_milk"]: 1, items[&"mango"]: 1 }, &"mango_lassi", 1, 24.0, 2)
 
 func get_item(id: StringName) -> ItemData:
 	return items.get(id) as ItemData

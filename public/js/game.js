@@ -17,11 +17,11 @@
   let introActive = true, titleActive = true, flyAngle = 0;
   let chatPopups = new Map();
 
-  // Smart Village NPC Definitions (crisp friendly text — NO speaking/voice audio!)
+  // 8 Smart Working Village NPCs (crisp friendly text — NO speaking/voice audio!)
   const NPCS = [
     {
       id: 'mira', name: 'Bopha', role: 'Lotus Florist', icon: '🪷', color: '#d96b8c',
-      homeX: 16.0, homeZ: 1.5, shortcut: 'shop', shortcutLabel: '🛒 Open Shop',
+      homeX: 16.5, homeZ: 1.2, patrol: [[16.5,1.2],[20.5,2.2],[15.5,-3.2]], shortcut: 'shop', shortcutLabel: '🛒 Open Shop',
       lines: {
         morning: 'Good morning! The lotus blossoms smell wonderful today.',
         rain:    'Monsoon rain helps every crop grow 35% faster!',
@@ -32,7 +32,7 @@
     },
     {
       id: 'rowan', name: 'Sokha', role: 'Market Master', icon: '🌾', color: '#b8322a',
-      homeX: 7.4, homeZ: 5.5, shortcut: 'market', shortcutLabel: '🏪 Open Market',
+      homeX: 7.4, homeZ: 5.2, patrol: [[7.4,5.2],[3.8,5.4],[10.2,5.0]], shortcut: 'market', shortcutLabel: '🏪 Open Market',
       lines: {
         morning: 'Welcome! Sticky Rice fetches a great price at Kampong Market.',
         rain:    'Step under the market awning while the rain waters your crops!',
@@ -42,8 +42,8 @@
       }
     },
     {
-      id: 'tessa', name: 'Dara', role: 'Livestock Caretaker', icon: '🐄', color: '#c97b36',
-      homeX: 11.2, homeZ: -0.5, shortcut: 'barn', shortcutLabel: '🏚️ Open Barn',
+      id: 'tessa', name: 'Dara', role: 'Livestock Caretaker', icon: '🐃', color: '#c97b36',
+      homeX: 11.2, homeZ: -0.5, patrol: [[11.2,-0.5],[11.2,2.5],[11.0,-3.2]], shortcut: 'barn', shortcutLabel: '🏚️ Open Storage',
       lines: {
         morning: 'Our water buffalo, hens and ducks look super happy today!',
         rain:    'The rain keeps the pasture grass fresh and lush!',
@@ -53,14 +53,58 @@
       }
     },
     {
-      id: 'finn', name: 'Rith', role: 'Village Elder', icon: '🎣', color: '#3c6e91',
-      homeX: -6.5, homeZ: 10.6, shortcut: 'orders', shortcutLabel: '🚚 Delivery Orders',
+      id: 'finn', name: 'Rith', role: 'Mekong Angler', icon: '🎣', color: '#3c6e91',
+      homeX: -6.5, homeZ: 10.6, patrol: [[-6.5,10.6],[-6.5,12.2]], shortcut: 'orders', shortcutLabel: '🚚 Order Board',
       lines: {
-        morning: 'The Mekong River is calm and shimmering this morning.',
-        rain:    'Monsoon rain brings life to the whole Cambodian valley!',
+        morning: 'The Mekong River is calm — tap the pier to cast your line!',
+        rain:    'Fish bite even faster during monsoon showers!',
         evening: 'Fireflies dance along the bridge when the sun dips low.',
-        greet:   'Warm greetings! Enjoy the village and invite your friends!',
-        tip:     'Fulfill Delivery Tuk-Tuk Orders for big bonus Riel & XP!'
+        greet:   'Warm greetings! Catch Mekong Fish for bonus Riel & XP.',
+        tip:     'Click the Fishing Pier or 🎣 Fish button every 10s for fresh fish!'
+      }
+    },
+    {
+      id: 'chann', name: 'Chann', role: 'Village Chef', icon: '🍵', color: '#e08a24',
+      homeX: 1.4, homeZ: -4.4, patrol: [[1.4,-4.4],[-2.2,-4.4],[1.4,-5.0]], shortcut: 'shop', shortcutLabel: '🛒 Buy Seeds',
+      lines: {
+        morning: 'Fresh palm sugar is simmering at the boiler this morning!',
+        rain:    'A hot cup of Lemongrass Tea warms the whole village.',
+        evening: 'Dinner is almost ready at the Village Kitchen!',
+        greet:   'Tap any workshop to queue multiple dishes back-to-back!',
+        tip:     'Unlock extra queue slots to cook several recipes while offline!'
+      }
+    },
+    {
+      id: 'vanna', name: 'Vanna', role: 'Bamboo Weaver', icon: '🧺', color: '#2b9168',
+      homeX: 4.9, homeZ: -4.4, patrol: [[4.9,-4.4],[8.4,-4.4],[4.9,-5.1]], shortcut: 'barn', shortcutLabel: '🏚️ Storage',
+      lines: {
+        morning: 'Hand-woven bamboo baskets are always in demand at the market!',
+        rain:    'Good weather to weave under the Bamboo Workshop roof.',
+        evening: 'Every basket we craft brings coins for the whole village.',
+        greet:   'Need more bamboo? Pick up a Bamboo Bundle in the Shop!',
+        tip:     'Try crafting Fresh Butter & Mango Lassi at the Dairy Press!'
+      }
+    },
+    {
+      id: 'mony', name: 'Mony', role: 'Terrace Keeper', icon: '🌾', color: '#6b8e23',
+      homeX: -4.0, homeZ: -14.5, patrol: [[-12.0,-14.0],[0.0,-14.0],[10.0,-14.0]], shortcut: 'quests', shortcutLabel: '📜 Daily Quests',
+      lines: {
+        morning: 'Our 20 golden rice terraces stretch across the whole valley!',
+        rain:    'Golden fields soak up every drop of tropical rain.',
+        evening: 'Look how the sunset paints the rice terraces amber!',
+        greet:   'Walk north to admire the expanded terraced rice valley.',
+        tip:     'Check Daily Quests for big bonus Riel, XP, and Gems!'
+      }
+    },
+    {
+      id: 'srey', name: 'Srey', role: 'Orchard Tender', icon: '🥭', color: '#8f4eb8',
+      homeX: -20.5, homeZ: -4.0, patrol: [[-20.5,-4.0],[-26.0,-1.0],[-17.5,2.5]], shortcut: 'shop', shortcutLabel: '🛒 Orchard Seeds',
+      lines: {
+        morning: 'Sweet mangoes and coconuts thrive beside the Lotus Pond!',
+        rain:    'Our ducks love splashing near the pond banks in the rain.',
+        evening: 'Quiet evenings in the West Orchard are the best.',
+        greet:   'Try the Lemongrass Tea House right beside the orchard!',
+        tip:     'Use the fast-travel buttons at top-right to jump across zones!'
       }
     }
   ];
@@ -99,8 +143,9 @@
   scene.background = new THREE.Color('#66c4ff');
   scene.fog = new THREE.Fog('#c2e8c8', 78, 175);
 
-  const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 220);
+  const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.5, 320);
   let camTarget = new THREE.Vector3(-0.8, 0, -0.4);
+  let camGoal = null;
   let camZoom = 38;
   function updateCamera() {
     const elev = camZoom * 0.70;
@@ -274,38 +319,60 @@
   dctx.fillStyle = dg; dctx.fillRect(0, 0, 64, 64);
   const softDot = new THREE.CanvasTexture(dotCanvas);
 
-  // HUGE 220x220 Vibrant Sunlit Hay Day Meadow!
+  // MASSIVE 360x360 Vibrant Sunlit Hay Day Meadow!
+  meadowTex.repeat.set(36, 36);
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(220, 220),
+    new THREE.PlaneGeometry(360, 360),
     new THREE.MeshStandardMaterial({ map: meadowTex, color: '#ffffff', roughness: 0.92, metalness: 0.0 })
   );
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   scene.add(ground);
 
-  // Soft organic rounded village courtyard (ZERO stark-white rectangle!)
+  // East Kampong Village courtyard
   const plaza = new THREE.Mesh(
-    new THREE.PlaneGeometry(22, 16),
+    new THREE.PlaneGeometry(24, 18),
     new THREE.MeshStandardMaterial({ map: plazaTex, transparent: true, roughness: 0.94, depthWrite: false })
   );
   plaza.rotation.x = -Math.PI / 2; plaza.position.set(22.5, 0.024, -1.2); plaza.receiveShadow = true; scene.add(plaza);
 
-  // Main E-W warm golden dirt road with soft feathered edges
+  // Second North-East Hamlet courtyard
+  const plaza2 = new THREE.Mesh(
+    new THREE.PlaneGeometry(20, 15),
+    new THREE.MeshStandardMaterial({ map: plazaTex, transparent: true, roughness: 0.94, depthWrite: false })
+  );
+  plaza2.rotation.x = -Math.PI / 2; plaza2.position.set(42.0, 0.024, -14.0); scene.add(plaza2);
+
+  // West Orchard Hamlet courtyard
+  const plaza3 = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 12),
+    new THREE.MeshStandardMaterial({ map: plazaTex, transparent: true, roughness: 0.94, depthWrite: false })
+  );
+  plaza3.rotation.x = -Math.PI / 2; plaza3.position.set(-34.0, 0.024, -4.0); scene.add(plaza3);
+
+  // Main E-W warm golden dirt road stretching across the whole 360m valley
   const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(116, 3.8),
+    new THREE.PlaneGeometry(210, 4.0),
     new THREE.MeshStandardMaterial({ map: roadTexH, transparent: true, roughness: 0.95, depthWrite: false })
   );
-  road.rotation.x = -Math.PI / 2; road.position.set(2, 0.028, 7.2); road.receiveShadow = true; scene.add(road);
+  road.rotation.x = -Math.PI / 2; road.position.set(4, 0.028, 7.2); road.receiveShadow = true; scene.add(road);
 
-  // North scenic feathered cross-path to Golden Rice Terraces & Village
+  // North scenic cross-path to Golden Rice Terraces & Village
   const roadN = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.5, 19),
+    new THREE.PlaneGeometry(3.6, 36),
     new THREE.MeshStandardMaterial({ map: roadTexV, transparent: true, roughness: 0.95, depthWrite: false })
   );
-  roadN.rotation.x = -Math.PI / 2; roadN.position.set(13.0, 0.026, -1.6); roadN.receiveShadow = true; scene.add(roadN);
+  roadN.rotation.x = -Math.PI / 2; roadN.position.set(13.0, 0.026, -10.0); roadN.receiveShadow = true; scene.add(roadN);
+
+  // Diagonal road connecting East Village to North-East Hamlet
+  const roadHamlet = new THREE.Mesh(
+    new THREE.PlaneGeometry(28, 3.4),
+    new THREE.MeshStandardMaterial({ map: roadTexH, transparent: true, roughness: 0.95, depthWrite: false })
+  );
+  roadHamlet.rotation.x = -Math.PI / 2; roadHamlet.rotation.z = 0.56; roadHamlet.position.set(32.5, 0.025, -7.8); scene.add(roadHamlet);
 
   // Soft sandy riverbank edge between the meadow road and the Mekong River
   const bankStrip = new THREE.Mesh(
-    new THREE.PlaneGeometry(220, 2.2),
+    new THREE.PlaneGeometry(360, 2.4),
     new THREE.MeshStandardMaterial({ map: roadTexH, transparent: true, opacity: 0.85, roughness: 0.96, depthWrite: false })
   );
   bankStrip.rotation.x = -Math.PI / 2; bankStrip.position.set(0, 0.05, 9.6); scene.add(bankStrip);
@@ -354,8 +421,8 @@
         gl_FragColor = vec4(col, 1.0);
       }`
   });
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(220, 18, 64, 10), riverMat);
-  river.rotation.x = -Math.PI / 2; river.position.set(0, 0.12, 18.4); scene.add(river);
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(360, 22, 64, 10), riverMat);
+  river.rotation.x = -Math.PI / 2; river.position.set(0, 0.12, 20.4); scene.add(river);
 
   const pond = new THREE.Mesh(new THREE.CircleGeometry(5.8, 32), riverMat);
   pond.rotation.x = -Math.PI / 2; pond.position.set(-20.0, 0.12, 0.5); scene.add(pond);
@@ -438,12 +505,12 @@
   const pollenPts = new THREE.Points(pollenGeo, new THREE.PointsMaterial({ color: '#fff2a6', map: softDot, size: 0.34, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(pollenPts);
 
-  // Scenic North Golden Rice Terrace Fields (bright Hay Day golden harvest waves!)
+  // Expanded North Golden Rice Terrace Valley (20 sweeping golden rice beds!)
   const paddySoil = new THREE.MeshStandardMaterial({ color: '#9c6c34', roughness: 0.92 });
   const paddyGold = new THREE.MeshStandardMaterial({ map: paddyGoldTex, color: '#ffffff', roughness: 0.80 });
-  for (let gx = 0; gx < 5; gx++) {
+  for (let gx = 0; gx < 10; gx++) {
     for (let gz = 0; gz < 2; gz++) {
-      const fx = -14 + gx * 5.2, fz = -15.5 - gz * 4.8;
+      const fx = -26 + gx * 5.2, fz = -15.5 - gz * 4.8;
       const bed = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.16, 3.9), paddySoil);
       bed.position.set(fx, 0.07, fz); bed.receiveShadow = true; scene.add(bed);
       for (let rr = -1; rr <= 1; rr++) {
@@ -453,12 +520,18 @@
     }
   }
 
-  // Rolling lush vibrant distant Cardamom Hills
+  // Rolling lush distant Cardamom Hills encircling the expanded 360x360 valley
   const hillMat = new THREE.MeshStandardMaterial({ color: '#4cb030', roughness: 0.94 });
-  for (let i = -5; i <= 5; i++) {
-    const h = new THREE.Mesh(new THREE.SphereGeometry(9 + (Math.abs(i) % 3) * 3, 14, 10), hillMat);
-    h.scale.set(1.7, 0.52, 1.0); h.position.set(i * 15, -1.2, -32 - (Math.abs(i) % 2) * 4);
+  for (let i = -8; i <= 8; i++) {
+    const h = new THREE.Mesh(new THREE.SphereGeometry(12 + (Math.abs(i) % 3) * 4, 14, 10), hillMat);
+    h.scale.set(1.8, 0.56, 1.0); h.position.set(i * 18, -1.6, -48 - (Math.abs(i) % 2) * 6);
     scene.add(h);
+  }
+  for (let j = -1; j <= 1; j++) {
+    const hw = new THREE.Mesh(new THREE.SphereGeometry(14, 14, 10), hillMat);
+    hw.scale.set(1.2, 0.5, 1.6); hw.position.set(-72, -1.5, j * 22 - 12); scene.add(hw);
+    const he = new THREE.Mesh(new THREE.SphereGeometry(14, 14, 10), hillMat);
+    he.scale.set(1.2, 0.5, 1.6); he.position.set(78, -1.5, j * 22 - 12); scene.add(he);
   }
 
   // Fluffy drifting cartoon clouds high above
@@ -627,22 +700,34 @@
     scene.add(fg);
   }
 
-  // East Kampong Village Houses & Well — ALL safely on dry sunlit courtyard! (fixed floating river house!)
+  // East Kampong Village (6 houses), North-East Hamlet (4 houses) & West Orchard Hamlet (2 houses) = 12 Village Stilt Houses!
   loadGlb('village_house_cozy').then(m => {
     if (!m) return;
-    [[17.5, -5.2, 0.08], [26.8, -5.0, -0.18], [28.5, 2.0, -1.4], [22.4, -7.8, 0.02]].forEach(([x, z, ry]) => {
+    const homes = [
+      // East Kampong Village
+      [17.5, -5.2, 0.08], [26.8, -5.0, -0.18], [28.5, 2.0, -1.4],
+      [22.4, -7.8, 0.02], [17.8, 3.6, 2.8], [26.2, 3.8, 3.0],
+      // North-East Hamlet
+      [37.2, -17.5, 0.12], [45.8, -17.2, -0.22], [46.5, -10.5, -1.45], [37.5, -10.8, 1.55],
+      // West Orchard Hamlet
+      [-31.0, -6.5, 0.35], [-37.5, -2.5, 1.1]
+    ];
+    homes.forEach(([x, z, ry]) => {
       const h = m.clone(); h.position.set(x, 0, z); h.rotation.y = ry; h.scale.setScalar(1.18);
       addContactShadow(h, 2.2);
       scene.add(h);
     });
   });
   loadGlb('village_well_cozy').then(m => {
-    if (!m) return; const w = m.clone(); w.position.set(22.5, 0, -0.8); w.scale.setScalar(1.18); scene.add(w);
+    if (!m) return;
+    [[22.5, -0.8], [42.0, -14.0], [-34.0, -4.0]].forEach(([wx, wz]) => {
+      const w = m.clone(); w.position.set(wx, 0, wz); w.scale.setScalar(1.18); addContactShadow(w, 1.2); scene.add(w);
+    });
   });
 
-  // NEW: River Bridge & Floating Sampan Boat!
+  // Clickable River Fishing Pier & Floating Sampan Boat!
   loadGlb('wooden_bridge_cozy').then(m => {
-    if (!m) return; const br = m.clone(); br.position.set(-6.5, 0.05, 11.4); br.scale.setScalar(1.25); scene.add(br);
+    if (!m) return; const br = m.clone(); br.position.set(-6.5, 0.05, 11.4); br.scale.setScalar(1.25); makeClickable(br, { type: 'fish' }); scene.add(br);
   });
   loadGlb('boat_sampan_cozy').then(m => {
     if (!m) return; boatGroup = m.clone(); boatGroup.position.set(2.5, 0.05, 15.6); boatGroup.rotation.y = Math.PI / 2; boatGroup.scale.setScalar(1.25); scene.add(boatGroup);
@@ -659,12 +744,14 @@
   });
   loadGlb('crop_rice_bundle').then(m => { cropMeshTemplates.rice = m; });
 
-  // Lush palm grove framing the ENTIRE expanded valley!
+  // Lush expanded palm grove framing all 4 zones of the 360×360 valley!
   loadGlb('sugar_palm_cozy').then(m => {
     if (!m) return;
     const spots = [
       [-16.5,-9.5],[-22,-7.5],[-26,-3],[-27,4],[-24,8.6],[-18,8.6],
-      [-28,-12],[-19,-17],[-6,-24],[8,-24],[20,-20],[32,-12],[34,-2],[35,6],[33,8.2],[14,-11]
+      [-28,-12],[-19,-17],[-6,-24],[8,-24],[20,-20],[32,-12],[34,-2],[35,6],[33,8.2],[14,-11],
+      [-39,-10],[-43,-2],[-42,5],[-34,4],[-30,-18],[-18,-26],[4,-27],[28,-25],
+      [35,-24],[49,-23],[54,-14],[52,-4],[46,-1],[42,7.5],[38,-28],[-48,-18]
     ];
     for (const [x, z] of spots) {
       const p = m.clone();
@@ -759,11 +846,14 @@
           rice_mill: 'rice_mill',
           sugar_boiler: 'bakery_oven',
           village_kitchen: 'village_house_cozy',
-          bamboo_workshop: 'market_stall'
+          bamboo_workshop: 'market_stall',
+          tea_house: 'village_well_cozy',
+          dairy_press: 'khmer_barn'
         };
-        const scMap = { rice_mill: 1.04, sugar_boiler: 1.0, village_kitchen: 0.85, bamboo_workshop: 0.96 };
+        const scMap = { rice_mill: 1.04, sugar_boiler: 1.0, village_kitchen: 0.85, bamboo_workshop: 0.96, tea_house: 1.25, dairy_press: 0.72 };
         loadGlb(modelMap[mc.type] || 'bakery_oven').then(m => {
           if (!m) return; const cl = m.clone(); cl.scale.setScalar(scMap[mc.type] || 1.0); g.add(cl);
+          addContactShadow(cl, 1.4);
           makeClickable(g, { type: 'machine', id: mc.id });
           if (mc.type === 'rice_mill') windmillSails = cl.getObjectByName('Sails');
           triggerPop(g);
@@ -796,7 +886,13 @@
     for (const d of farm.decor) {
       if (!decorGroups.has(d.id)) {
         const g = new THREE.Group(); g.position.set(d.x, 0, d.z); scene.add(g); decorGroups.set(d.id, g);
-        loadGlb('sugar_palm_cozy').then(m => { if (!m) return; const cl = m.clone(); cl.scale.setScalar(1.0 + Math.random()*0.3); g.add(cl); triggerPop(g); });
+        if (d.type === 'hay') {
+          const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.82, 12), hayMat);
+          bale.rotation.z = Math.PI / 2; bale.position.y = 0.45; bale.castShadow = true; g.add(bale); triggerPop(g);
+        } else {
+          const dGlb = d.type === 'bush' ? 'bush_cozy' : 'sugar_palm_cozy';
+          loadGlb(dGlb).then(m => { if (!m) return; const cl = m.clone(); cl.scale.setScalar(1.0 + Math.random()*0.3); g.add(cl); triggerPop(g); });
+        }
       }
     }
 
@@ -839,15 +935,16 @@
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {
       const arr = [...touches.values()]; const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
-      if (lastPinch > 0) { camZoom = Math.max(14, Math.min(50, camZoom - (d - lastPinch) * 0.06)); updateCamera(); }
+      if (lastPinch > 0) { camZoom = Math.max(14, Math.min(62, camZoom - (d - lastPinch) * 0.06)); updateCamera(); }
       lastPinch = d; return;
     }
     if (!dragging || titleActive || introActive) return;
     const dx = e.clientX - lastX, dy = e.clientY - lastY;
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 7) moved = true;
     if (moved) {
-      camTarget.x = Math.max(-28, Math.min(30, camTarget.x - dx * 0.032));
-      camTarget.z = Math.max(-20, Math.min(18, camTarget.z - dy * 0.032));
+      camGoal = null;
+      camTarget.x = Math.max(-56, Math.min(60, camTarget.x - dx * 0.038));
+      camTarget.z = Math.max(-44, Math.min(24, camTarget.z - dy * 0.038));
       updateCamera();
     }
     lastX = e.clientX; lastY = e.clientY;
@@ -859,7 +956,7 @@
   });
   canvas.addEventListener('wheel', (e) => {
     if (titleActive || introActive) return;
-    camZoom = Math.max(14, Math.min(50, camZoom + e.deltaY * 0.02)); updateCamera();
+    camZoom = Math.max(14, Math.min(62, camZoom + e.deltaY * 0.02)); updateCamera();
   }, { passive: true });
   window.addEventListener('keydown', (e) => {
     if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
@@ -906,12 +1003,13 @@
       else if (meta.type === 'quest') openModal('quests');
       else if (meta.type === 'order') openModal('orders');
       else if (meta.type === 'barn') openModal('barn');
+      else if (meta.type === 'fish') { if (S) S.seed(); send({ type: 'fish' }); }
       return;
     }
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt = new THREE.Vector3();
     if (raycaster.ray.intersectPlane(plane, pt)) {
       const av = avatarGroups.get(myId);
-      if (av) { av.tx = Math.max(-26, Math.min(28, pt.x)); av.tz = Math.max(-18, Math.min(13, pt.z)); }
+      if (av) { av.tx = Math.max(-52, Math.min(56, pt.x)); av.tz = Math.max(-36, Math.min(13, pt.z)); }
     }
   }
 
@@ -1017,7 +1115,7 @@
       } else if (shopTab === 'farm') {
         const plotCost = 150 + Math.max(0, farm.plots.length - 24) * 75;
         body.innerHTML = `<div class="grid-cards">
-          <div class="item-tile"><div class="big">🌱</div><strong>Extra Soil Plot</strong><small>${farm.plots.length}/36</small><button class="dock-btn btn-green" id="buyPlotBtn">${plotCost}🪙</button></div>
+          <div class="item-tile"><div class="big">🌱</div><strong>Extra Soil Plot</strong><small>${farm.plots.length}/48</small><button class="dock-btn btn-green" id="buyPlotBtn">${plotCost}🪙</button></div>
           <div class="item-tile"><div class="big">🐃</div><strong>Water Buffalo</strong><small>Milk · Feed: Sticky Rice</small><button class="dock-btn btn-green" data-buya="water_buffalo">220🪙</button></div>
           <div class="item-tile"><div class="big">🐔</div><strong>Native Chicken</strong><small>Eggs · Feed: Sticky Rice</small><button class="dock-btn btn-green" data-buya="native_chicken">120🪙</button></div>
           <div class="item-tile"><div class="big">🦆</div><strong>Farm Duck</strong><small>Duck Eggs · Feed: Lemongrass</small><button class="dock-btn btn-green" data-buya="duck">160🪙</button></div>
@@ -1027,8 +1125,12 @@
         body.querySelector('#buyBambooBtn').onclick = () => { if (S) S.build(); send({ type: 'buy_material', item: 'bamboo', qty: 2 }); };
         body.querySelectorAll('[data-buya]').forEach(b => b.onclick = () => { if (S) S.build(); send({ type: 'buy_animal', animal: b.dataset.buya }); });
       } else {
-        body.innerHTML = `<div class="grid-cards"><div class="item-tile"><div class="big">🌴</div><strong>Sugar Palm</strong><small>Cambodian Tree</small><button class="dock-btn btn-green" id="buyPalmBtn">80🪙</button></div></div>`;
-        body.querySelector('#buyPalmBtn').onclick = () => { if (S) S.build(); send({ type: 'buy_decor' }); };
+        body.innerHTML = `<div class="grid-cards">
+          <div class="item-tile"><div class="big">🌴</div><strong>Sugar Palm</strong><small>Cambodian Tree</small><button class="dock-btn btn-green" data-dec="palm">80🪙</button></div>
+          <div class="item-tile"><div class="big">🌺</div><strong>Flower Bush</strong><small>Lush Hedge</small><button class="dock-btn btn-green" data-dec="bush">50🪙</button></div>
+          <div class="item-tile"><div class="big">🌾</div><strong>Hay Bale</strong><small>Farm Prop</small><button class="dock-btn btn-green" data-dec="hay">40🪙</button></div>
+        </div>`;
+        body.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { if (S) S.build(); send({ type: 'buy_decor', decorType: b.dataset.dec }); });
       }
     } else if (activeModal === 'quests') {
       title.textContent = `📜 Daily Quests — Day ${farm.day}`;
@@ -1070,11 +1172,13 @@
         const qty = farm.barn[it.id] || 0;
         return `<div class="item-tile"><div class="big">${it.icon}</div><strong>${it.name}</strong><small>Qty: ${qty} · ${it.sell}🪙</small><div style="display:flex;gap:4px"><button class="dock-btn btn-red" style="padding:5px 8px;font-size:11px" ${qty <= 0 ? 'disabled' : ''} data-qs="${it.id}" data-q="1">Sell 1</button><button class="dock-btn btn-amber" style="padding:5px 8px;font-size:11px" ${qty <= 0 ? 'disabled' : ''} data-qs="${it.id}" data-q="${qty}">All</button></div></div>`;
       };
+      const st = farm.stats || {};
       body.innerHTML = `
         <div class="row-card"><div><strong>🌾 Granary (Silo) — Crops: ${granUsed}/${granCap}</strong><small>Holds Sticky Rice, Sugar Palm, Mango, Coconut, Chili &amp; Lemongrass</small></div><button class="dock-btn btn-green" id="upgGranaryBtn">+25 Cap (120🪙)</button></div>
         <div class="grid-cards">${Object.values(crops).map(renderTile).join('')}</div>
-        <div class="row-card" style="margin-top:8px"><div><strong>🏚️ Stilt Barn — Goods &amp; Materials: ${barnUsed}/${barnCap}</strong><small>Holds Milk, Eggs, Bamboo &amp; Crafted Dishes</small></div><button class="dock-btn btn-green" id="upgBarnBtn">+25 Cap (140🪙)</button></div>
-        <div class="grid-cards">${Object.values(goods).map(renderTile).join('')}</div>`;
+        <div class="row-card" style="margin-top:8px"><div><strong>🏚️ Stilt Barn — Goods &amp; Materials: ${barnUsed}/${barnCap}</strong><small>Holds Milk, Eggs, Fish, Bamboo &amp; Crafted Dishes</small></div><button class="dock-btn btn-green" id="upgBarnBtn">+25 Cap (140🪙)</button></div>
+        <div class="grid-cards">${Object.values(goods).map(renderTile).join('')}</div>
+        <div class="row-card" style="margin-top:8px"><div><strong>🏆 Farm Achievements &amp; Stats</strong><small>Harvested: ${st.harvested||0} · Fished: ${st.fished||0} · Sold: ${st.sold||0} · Orders: ${st.orders||0} · Spins: ${st.spins||0} · Villagers Met: ${st.talked||0}</small></div></div>`;
       document.getElementById('upgGranaryBtn').onclick = () => { if (S) S.build(); send({ type: 'upgrade_storage', storage: 'granary' }); };
       document.getElementById('upgBarnBtn').onclick = () => { if (S) S.build(); send({ type: 'upgrade_storage', storage: 'barn' }); };
       body.querySelectorAll('[data-qs]').forEach(b => b.onclick = () => send({ type: 'quick_sell', item: b.dataset.qs, qty: Number(b.dataset.q) }));
@@ -1215,7 +1319,23 @@
   document.getElementById('btnCoop').onclick = () => openModal('coop');
   document.getElementById('btnCoopTop').onclick = () => openModal('coop');
   document.getElementById('btnBarn').onclick = () => openModal('barn');
+  document.getElementById('btnFish').onclick = () => { camGoal = { x: -6.5, z: 10.6, zoom: 28 }; if (S) S.seed(); send({ type: 'fish' }); };
+  document.getElementById('btnSpin').onclick = () => { if (S) S.quest(); send({ type: 'lucky_spin' }); };
   document.getElementById('btnSettingsTop').onclick = () => openModal('settings');
+  const ZONES = {
+    farm:    { x: -1.5, z: -1.2, zoom: 38 },
+    fields:  { x: -3.0, z: -17.0, zoom: 40 },
+    village: { x: 22.5, z: -1.2, zoom: 34 },
+    hamlet:  { x: 42.0, z: -14.0, zoom: 34 },
+    orchard: { x: -29.0, z: -4.0, zoom: 36 },
+    pier:    { x: -6.5, z: 9.8, zoom: 28 }
+  };
+  document.querySelectorAll('.zone-btn').forEach(btn => {
+    btn.onclick = () => {
+      const z = ZONES[btn.dataset.zone];
+      if (z) { camGoal = { ...z }; if (S) S.click(); }
+    };
+  });
   document.getElementById('btnHarvestAll').onclick = () => { if (S) S.harvest(); send({ type: 'harvest_all' }); };
   document.getElementById('btnWave').onclick = () => { send({ type: 'wave' }); if (S) S.wave(); const av = avatarGroups.get(myId); if (av) av.waveUntil = Date.now() + 1800; };
   document.getElementById('modalClose').onclick = closeModal;
@@ -1248,11 +1368,17 @@
       camZoom = 31 + Math.sin(flyAngle * 1.4) * 3;
       updateCamera();
     } else if (!introActive) {
-      const spd = 12 * dt;
-      if (keys['KeyW'] || keys['ArrowUp']) camTarget.z = Math.max(-20, camTarget.z - spd);
-      if (keys['KeyS'] || keys['ArrowDown']) camTarget.z = Math.min(18, camTarget.z + spd);
-      if (keys['KeyA'] || keys['ArrowLeft']) camTarget.x = Math.max(-28, camTarget.x - spd);
-      if (keys['KeyD'] || keys['ArrowRight']) camTarget.x = Math.min(30, camTarget.x + spd);
+      const spd = 16 * dt;
+      if (keys['KeyW'] || keys['ArrowUp']) { camGoal = null; camTarget.z = Math.max(-44, camTarget.z - spd); }
+      if (keys['KeyS'] || keys['ArrowDown']) { camGoal = null; camTarget.z = Math.min(24, camTarget.z + spd); }
+      if (keys['KeyA'] || keys['ArrowLeft']) { camGoal = null; camTarget.x = Math.max(-56, camTarget.x - spd); }
+      if (keys['KeyD'] || keys['ArrowRight']) { camGoal = null; camTarget.x = Math.min(60, camTarget.x + spd); }
+      if (camGoal) {
+        camTarget.x += (camGoal.x - camTarget.x) * Math.min(1, dt * 4.5);
+        camTarget.z += (camGoal.z - camTarget.z) * Math.min(1, dt * 4.5);
+        camZoom += (camGoal.zoom - camZoom) * Math.min(1, dt * 4.5);
+        if (Math.hypot(camGoal.x - camTarget.x, camGoal.z - camTarget.z) < 0.15) camGoal = null;
+      }
       updateCamera();
     }
 
@@ -1337,11 +1463,22 @@
       }
     }
     for (const [, np] of npcGroups) {
-      if (np.wait > 0) { np.wait -= dt; if (np.wait <= 0) { np.tx = np.def.homeX + (Math.random()-0.5)*3.5; np.tz = np.def.homeZ + (Math.random()-0.5)*2.8; } }
-      else {
+      if (np.wait > 0) {
+        np.wait -= dt;
+        if (np.wait <= 0) {
+          if (np.def.patrol && np.def.patrol.length > 0) {
+            const wp = np.def.patrol[Math.floor(Math.random() * np.def.patrol.length)];
+            np.tx = wp[0] + (Math.random() - 0.5) * 1.4;
+            np.tz = wp[1] + (Math.random() - 0.5) * 1.4;
+          } else {
+            np.tx = np.def.homeX + (Math.random()-0.5)*3.5;
+            np.tz = np.def.homeZ + (Math.random()-0.5)*2.8;
+          }
+        }
+      } else {
         const dx = np.tx - np.group.position.x, dz = np.tz - np.group.position.z, d = Math.hypot(dx, dz);
-        if (d < 0.2) np.wait = 3 + Math.random()*4;
-        else { np.group.position.x += (dx/d)*dt*1.05; np.group.position.z += (dz/d)*dt*1.05; np.group.position.y = Math.abs(Math.sin(tSec*9 + np.def.homeX))*0.08; np.group.rotation.y = Math.atan2(dx, dz); }
+        if (d < 0.2) np.wait = 2.5 + Math.random()*3.5;
+        else { np.group.position.x += (dx/d)*dt*1.15; np.group.position.z += (dz/d)*dt*1.15; np.group.position.y = Math.abs(Math.sin(tSec*9 + np.def.homeX))*0.08; np.group.rotation.y = Math.atan2(dx, dz); }
       }
     }
 
@@ -1408,8 +1545,11 @@
       projectLabel(-1.5, 2.55, 5.2, '📜 Quests', '');
       projectLabel(5.5, 2.65, 5.6, '🏪 Market', '');
       projectLabel(22.5, 2.4, -0.8, 'Kampong Village', 'zone-tag');
+      projectLabel(42.0, 2.4, -14.0, 'North-East Hamlet', 'zone-tag');
+      projectLabel(-34.0, 2.4, -4.0, 'West Orchard Hamlet', 'zone-tag');
       projectLabel(-20.0, 2.0, 0.5, 'Lotus Pond', 'zone-tag');
-      projectLabel(-3.5, 2.2, -16.0, 'Golden Rice Fields', 'zone-tag');
+      projectLabel(-6.5, 2.2, 12.2, '🎣 Fishing Pier', '');
+      projectLabel(-3.5, 2.2, -16.0, 'Golden Rice Valley', 'zone-tag');
       if (tuktukGroup && farm.tuktukLeavingUntil <= Date.now()) projectLabel(tuktukGroup.position.x, 2.25, tuktukGroup.position.z, '🚚 Order', '');
       for (const [, np] of npcGroups) {
         projectLabel(np.group.position.x, 2.2, np.group.position.z, `${np.def.icon} ${np.def.name}`, 'npc-tag');
